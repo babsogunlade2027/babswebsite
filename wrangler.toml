@@ -9,7 +9,7 @@ compatibility_date = "2026-10-20"
 [[d1_databases]]
 binding = "DB"
 database_name = "babs-cms-staging"
-database_id = "REPLACE_WITH_STAGING_D1_DATABASE_ID"
+database_id = "22ddccb3-9d97-4260-88be-9af55a999e1d"
 migrations_dir = "migrations"
 
 [[r2_buckets]]
