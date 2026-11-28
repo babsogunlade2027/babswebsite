@@ -2,16 +2,19 @@ name = "babswebsite-cms-staging"
 main = "worker.js"
 compatibility_date = "2026-10-20"
 
-# SAFETY: this is a staging-only template. Do not bind the production D1 database here.
-# Create a separate staging D1 database, apply migrations, and replace the placeholder ID.
+# Staging only. Never bind the production D1 database or R2 bucket here.
+# Replace the staging D1 placeholder before deployment.
 # OAuth credentials remain managed as Cloudflare Worker secret bindings.
-# Preserve the existing GITHUB_OAUTH_CLIENT_ID and GITHUB_OAUTH_CLIENT_SECRET bindings.
 
 [[d1_databases]]
 binding = "DB"
 database_name = "babs-cms-staging"
 database_id = "REPLACE_WITH_STAGING_D1_DATABASE_ID"
 migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "babs-media-preview"
 
 [vars]
 CONTENT_BRANCH = "cms/phase-one-audit-and-foundation"
