@@ -586,6 +586,7 @@ async function api(request, env) {
   }
   const pageMatch=path.match(/^\/api\/pages\/([0-9a-f-]+)$/i);
   if(pageMatch&&request.method==="GET"){
+    if(user.role==="author")return json({ok:false,error:"Forbidden."},403);
     const row=await env.DB.prepare("SELECT * FROM pages WHERE id=?").bind(pageMatch[1]).first();
     return row?json({ok:true,item:row}):json({ok:false,error:"Not found."},404);
   }
