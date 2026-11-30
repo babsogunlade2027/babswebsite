@@ -533,7 +533,7 @@ async function api(request, env) {
     const fail = await requireMutation(request, env, auth.user); if (fail) return fail;
     return saveContribution(request, env, auth.user);
   }
-  const contributionMatch = path.match(/^\\/api\\/contributions\\/([0-9a-f-]+)$/i);
+  const contributionMatch = path.match(/^\/api\/contributions\/([0-9a-f-]+)$/i);
   if (contributionMatch && request.method === "PUT") {
     const auth = await requireUser(request, env); if (auth.error) return auth.error;
     const fail = await requireMutation(request, env, auth.user); if (fail) return fail;
