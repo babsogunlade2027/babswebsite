@@ -104,11 +104,11 @@ function can(user, action, resource) {
   if (resource === "enquiries") return role === "administrator";
   if (resource === "media") return role === "administrator" || role === "media_manager" || role === "editor";
   if (resource === "settings" || resource === "navigation") return role === "administrator";
-  if (action === "read") return ["administrator", "editor", "author", "media_manager", "viewer"].includes(role);
-  if (resource === "articles") {
-    if (role === "administrator" || role === "editor") return true;
-    return role === "author" && (action === "create" || action === "update");
+  if (action === "read") {
+    if (resource === "articles") return ["administrator", "editor", "media_manager", "viewer"].includes(role);
+    return ["administrator", "editor", "media_manager", "viewer"].includes(role);
   }
+  if (resource === "articles") return role === "administrator" || role === "editor";
   if (resource === "pages" || resource === "policies" || resource === "press") {
     return role === "administrator" || role === "editor";
   }
@@ -286,7 +286,7 @@ async function authCallback(request, env) {
     ).bind(crypto.randomUUID(), user.id, "login", "session", "Administrator signed in.").run();
     const out = new Response(null, {
       status: 302,
-      headers: headers({ Location: "/admin/", "Cache-Control": "no-store" })
+      headers: headers({ Location: user.role === "author" ? "/contribute/" : "/admin/", "Cache-Control": "no-store" })
     });
     out.headers.append("Set-Cookie", cookieHeader(SESSION_COOKIE, sessionToken, SESSION_TTL));
     out.headers.append("Set-Cookie", clearState);
@@ -396,6 +396,57 @@ async function saveArticle(request, env, user, id = null) {
   await audit(env,user,"create","article",newId,"Created article: "+title);
   return json({ ok: true, id: newId }, 201);
 }
+async function listContributions(env, user) {
+  const result = await env.DB.prepare(
+    "SELECT a.id,a.title,a.slug,a.excerpt,a.body_markdown,a.status,a.created_at,a.updated_at,c.slug AS category_slug,p.media_contact " +
+    "FROM articles a LEFT JOIN categories c ON c.id=a.category_id LEFT JOIN press_releases p ON p.article_id=a.id " +
+    "WHERE a.author_id=? ORDER BY a.updated_at DESC LIMIT 100"
+  ).bind(user.id).all();
+  return json({ ok: true, items: result.results || [] });
+}
+async function saveContribution(request, env, user, id = null) {
+  if (user.role !== "author") return json({ ok: false, error: "Contributor access required." }, 403);
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object" || Array.isArray(body)) return json({ ok: false, error: "Invalid submission." }, 400);
+  const contentType = clean(body.contentType, 30);
+  if (!["press_release", "announcement"].includes(contentType)) return json({ ok: false, error: "Choose a press release or announcement." }, 422);
+  const title = clean(body.title, 180);
+  const excerpt = clean(body.excerpt, 500);
+  const bodyMarkdown = clean(body.bodyMarkdown, 50000);
+  const mediaContact = clean(body.mediaContact, 300);
+  if (title.length < 3 || !bodyMarkdown) return json({ ok: false, error: "A headline and full content are required." }, 422);
+  const categorySlug = contentType === "press_release" ? "press-releases" : "news-and-updates";
+  const category = await env.DB.prepare("SELECT id FROM categories WHERE slug=?").bind(categorySlug).first();
+  if (!category) return json({ ok: false, error: "The editorial category is not configured." }, 503);
+  const now = new Date().toISOString();
+  if (id) {
+    const existing = await env.DB.prepare("SELECT id,status FROM articles WHERE id=? AND author_id=?").bind(id, user.id).first();
+    if (!existing) return json({ ok: false, error: "Submission not found." }, 404);
+    if (["published", "archived"].includes(existing.status)) return json({ ok: false, error: "Published or archived submissions can no longer be edited." }, 403);
+    await env.DB.prepare(
+      "UPDATE articles SET title=?,excerpt=?,body_markdown=?,category_id=?,status='in_review',scheduled_at=NULL,updated_at=? WHERE id=? AND author_id=?"
+    ).bind(title, excerpt, bodyMarkdown, category.id, now, id, user.id).run();
+    if (contentType === "press_release") {
+      await env.DB.prepare("INSERT INTO press_releases (id,article_id,media_contact) VALUES (?,?,?) ON CONFLICT(article_id) DO UPDATE SET media_contact=excluded.media_contact")
+        .bind(crypto.randomUUID(), id, mediaContact).run();
+    } else {
+      await env.DB.prepare("DELETE FROM press_releases WHERE article_id=?").bind(id).run();
+    }
+    await audit(env, user, "resubmit", "article", id, "Resubmitted content for editorial review: " + title);
+    return json({ ok: true, id });
+  }
+  const slug = slugify(title) + "-" + randomToken(3);
+  const newId = crypto.randomUUID();
+  await env.DB.prepare(
+    "INSERT INTO articles (id,title,slug,excerpt,body_markdown,category_id,status,author_id) VALUES (?,?,?,?,?,?,?,?)"
+  ).bind(newId, title, slug, excerpt, bodyMarkdown, category.id, "in_review", user.id).run();
+  if (contentType === "press_release") {
+    await env.DB.prepare("INSERT INTO press_releases (id,article_id,media_contact) VALUES (?,?,?)")
+      .bind(crypto.randomUUID(), newId, mediaContact).run();
+  }
+  await audit(env, user, "submit", "article", newId, "Submitted content for editorial review: " + title);
+  return json({ ok: true, id: newId }, 201);
+}
 async function listPages(request, env) {
   const result = await env.DB.prepare(
     "SELECT id,title,slug,excerpt,status,show_in_navigation,created_at,updated_at,published_at FROM pages ORDER BY updated_at DESC LIMIT 200"
@@ -472,13 +523,33 @@ async function api(request, env) {
   }
   if (path === "/api/contact") return contactRoute(request,env);
   if (path === "/api/session" && request.method === "GET") return sessionRoute(request, env);
+  if (path === "/api/contributions" && request.method === "GET") {
+    const auth = await requireUser(request, env); if (auth.error) return auth.error;
+    if (auth.user.role !== "author") return json({ ok: false, error: "Contributor access required." }, 403);
+    return listContributions(env, auth.user);
+  }
+  if (path === "/api/contributions" && request.method === "POST") {
+    const auth = await requireUser(request, env); if (auth.error) return auth.error;
+    const fail = await requireMutation(request, env, auth.user); if (fail) return fail;
+    return saveContribution(request, env, auth.user);
+  }
+  const contributionMatch = path.match(/^\/api\/contributions\/([0-9a-f-]+)$/i);
+  if (contributionMatch && request.method === "PUT") {
+    const auth = await requireUser(request, env); if (auth.error) return auth.error;
+    const fail = await requireMutation(request, env, auth.user); if (fail) return fail;
+    return saveContribution(request, env, auth.user, contributionMatch[1]);
+  }
   if (!env.DB) return json({ ok: false, error: "CMS database binding is unavailable." }, 503);
   const auth = await requireUser(request, env);
   if (auth.error) return auth.error;
   const user = auth.user;
   if (path === "/api/auth/logout" && request.method === "POST") return logoutRoute(request, env);
-  if (path === "/api/dashboard" && request.method === "GET") return dashboardRoute(request, env, user);
+  if (path === "/api/dashboard" && request.method === "GET") {
+    if (user.role === "author") return json({ ok: false, error: "Forbidden." }, 403);
+    return dashboardRoute(request, env, user);
+  }
   if (path === "/api/categories" && request.method === "GET") {
+    if (user.role === "author") return json({ ok: false, error: "Forbidden." }, 403);
     const result = await env.DB.prepare("SELECT id,name,slug FROM categories ORDER BY name").all();
     return json({ ok: true, items: result.results || [] });
   }
@@ -493,13 +564,14 @@ async function api(request, env) {
   }
   const articleMatch=path.match(/^\/api\/articles\/([0-9a-f-]+)$/i);
   if(articleMatch && request.method==="GET"){
+    if(user.role==="author")return json({ok:false,error:"Use the contributor portal."},403);
     const row=await env.DB.prepare("SELECT * FROM articles WHERE id=?").bind(articleMatch[1]).first();
     if(!row)return json({ok:false,error:"Not found."},404);
     if(user.role==="author"&&row.author_id!==user.id)return json({ok:false,error:"Forbidden."},403);
     return json({ok:true,item:row});
   }
   if(articleMatch && request.method==="PUT"){
-    if(!["super_admin","administrator","editor","author"].includes(user.role))return json({ok:false,error:"Forbidden."},403);
+    if(!["super_admin","administrator","editor"].includes(user.role))return json({ok:false,error:"Forbidden."},403);
     const fail=await requireMutation(request,env,user);if(fail)return fail;
     return saveArticle(request,env,user,articleMatch[1]);
   }
@@ -514,6 +586,7 @@ async function api(request, env) {
   }
   const pageMatch=path.match(/^\/api\/pages\/([0-9a-f-]+)$/i);
   if(pageMatch&&request.method==="GET"){
+    if(user.role==="author")return json({ok:false,error:"Forbidden."},403);
     const row=await env.DB.prepare("SELECT * FROM pages WHERE id=?").bind(pageMatch[1]).first();
     return row?json({ok:true,item:row}):json({ok:false,error:"Not found."},404);
   }
@@ -817,6 +890,6 @@ export default {
     if(pagePath){const page=await publicPageBySlug(env,pagePath[1]);if(page)return page;}
     const path=resolvePath(url.pathname);
     if(path===null)return text("Bad path",400);
-    return serveFile(path,url.pathname.startsWith("/admin"),env);
+    return serveFile(path,url.pathname.startsWith("/admin") || url.pathname.startsWith("/contribute"),env);
   }
 };

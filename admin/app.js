@@ -2,7 +2,7 @@
 "use strict";
 var state={user:null,csrf:"",view:"dashboard",editorType:"article",editingId:null,categories:[],articles:[],pages:[]};
 var $=function(id){return document.getElementById(id);};
-var roleNames={super_admin:"Super administrator",administrator:"Administrator",editor:"Editor",author:"Author",media_manager:"Media manager",viewer:"Viewer"};
+var roleNames={super_admin:"Super administrator",administrator:"Administrator",editor:"Editor",author:"Contributor",media_manager:"Media manager",viewer:"Viewer"};
 function escapeHtml(value){return String(value==null?"":value).replace(/[&<>"']/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]);});}
 function date(value){if(!value)return "—";var d=new Date(value);return isNaN(d.getTime())?"—":d.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});}
 function toast(message){var node=$("toast");node.textContent=message;node.classList.add("show");window.setTimeout(function(){node.classList.remove("show");},2600);}
@@ -20,6 +20,7 @@ function showLogin(message){
  $("login-message").textContent=message||"";
 }
 function showApp(){
+ if(state.user&&state.user.role==="author"){window.location.replace("/contribute/");return;}
  $("login-view").hidden=true;$("admin-shell").hidden=false;
  $("user-name").textContent=state.user.displayName||state.user.email;
  $("user-role").textContent=roleNames[state.user.role]||state.user.role;
