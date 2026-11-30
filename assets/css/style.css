@@ -1320,3 +1320,11 @@ input[type='checkbox'].is-invalid {
 
 /* Official BABS identity mark */
 .logo-mark{background:url('/babs-official-logo.svg') center/cover no-repeat!important;color:transparent!important;font-size:0!important;border-radius:50%!important;box-shadow:none!important;}
+
+/* Homepage event video archive */
+#past-present-events .event-stage {aspect-ratio:16/9; width:100%; background:var(--navy); border-radius:var(--radius-md); overflow:hidden; box-shadow:var(--shadow-md)}
+#past-present-events #event-player {width:100%;height:100%;border:0;display:block}
+#event-tabs button {border:1px solid var(--slate-200);border-radius:999px;padding:.65rem 1.15rem;background:white;color:var(--navy);font-weight:700;cursor:pointer}
+#event-tabs button[aria-pressed="true"] {background:var(--navy);color:var(--gold);border-color:var(--navy)}
+#event-tabs button:focus-visible {outline:3px solid var(--green);outline-offset:3px}
+#event-tabs button:hover {border-color:var(--green)}
