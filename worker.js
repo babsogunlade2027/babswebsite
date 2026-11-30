@@ -106,7 +106,7 @@ function can(user, action, resource) {
   if (resource === "settings" || resource === "navigation") return role === "administrator";
   if (action === "read") {
     if (resource === "articles") return ["administrator", "editor", "media_manager", "viewer"].includes(role);
-    return ["administrator", "editor", "author", "media_manager", "viewer"].includes(role);
+    return ["administrator", "editor", "media_manager", "viewer"].includes(role);
   }
   if (resource === "articles") return role === "administrator" || role === "editor";
   if (resource === "pages" || resource === "policies" || resource === "press") {
