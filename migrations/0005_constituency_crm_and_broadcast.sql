@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS broadcast_settings (
   enabled INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0,1)),
   live_input_uid TEXT,
   playback_uid TEXT,
+  customer_subdomain TEXT,
   title TEXT NOT NULL DEFAULT 'BABS Live',
   description TEXT NOT NULL DEFAULT 'Live updates and public programmes',
   scheduled_at TEXT,
