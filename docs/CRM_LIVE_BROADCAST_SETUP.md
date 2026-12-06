@@ -37,7 +37,7 @@ After enabling Stream:
 4. Apply the Worker code to a staging deployment first.
 5. Sign in at `/admin/crm.html`, open BABS Live and create the live input.
 6. Copy the RTMPS URL and private stream key once into OBS Studio. Do not paste the key into the playback UID field or public source code.
-7. Obtain the Stream customer code from the Cloudflare Stream player/dashboard and enter the code only (without the `customer-` prefix) in the customer subdomain field.
+7. The Worker extracts the Stream customer code from the live input response when Cloudflare returns its WebRTC publish URL. Confirm that the customer code is populated in the broadcast settings; if it is absent, obtain it from the Cloudflare Stream dashboard and enter the code only (without the `customer-` prefix).
 8. The playback UID is populated from the live input ID. Save the settings with public display disabled until an end-to-end test succeeds.
 9. Start a private test broadcast, verify the public player and live status, then enable public display.
 
