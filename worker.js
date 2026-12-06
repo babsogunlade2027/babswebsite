@@ -11,7 +11,7 @@ const PUBLIC_CSP = [
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https://raw.githubusercontent.com https://res.cloudinary.com",
   "connect-src 'self'",
-  "frame-src 'none'",
+  "frame-src https://*.cloudflarestream.com https://www.youtube-nocookie.com https://www.youtube.com",
   "frame-ancestors 'none'",
   "object-src 'none'",
   "base-uri 'self'",
@@ -508,6 +508,45 @@ async function api(request, env) {
   if (path === "/api/auth") return authStart(request, env);
   if (path === "/api/callback") return authCallback(request, env);
   if (path === "/api/public/articles" && request.method === "GET") return publicArticles(env);
+  if (path === "/api/public/volunteer" && request.method === "POST") {
+    if(!env.DB)return json({ok:false,error:"Volunteer registration is unavailable."},503);
+    if(!originOk(request))return json({ok:false,error:"Origin validation failed."},403);
+    if(!await allowRateLimit(request,env,"crm-volunteer",3,60*60*1000))return json({ok:false,error:"Too many submissions. Please try again later."},429,{"Retry-After":"3600"});
+    const body=await request.json().catch(()=>null);
+    const name=clean(body&&body.fullName,120),phone=clean(body&&body.phone,40),email=clean(body&&body.email,180),community=clean(body&&body.community,100),availability=clean(body&&body.availability,200),interests=clean(body&&body.interests,500);
+    if(!name||!phone||!(body&&body.consentContact===true))return json({ok:false,error:"Name, phone number and consent to be contacted are required."},422);
+    await env.DB.prepare("INSERT INTO crm_volunteers (id,full_name,email,phone,community,availability,interests,consent_contact) VALUES (?,?,?,?,?,?,?,1)").bind(crypto.randomUUID(),name,email||null,phone,community||null,availability||null,interests||null).run();
+    return json({ok:true,message:"Your volunteer registration has been received."},201);
+  }
+  if (path === "/api/public/broadcast" && request.method === "GET") {
+    if (!env.DB) return json({ok:true,item:{live:false,title:"BABS Live",description:"Broadcast status is not configured."}},200,{"Cache-Control":"no-store"});
+    const row=await env.DB.prepare("SELECT enabled,broadcast_provider,youtube_video_id,live_input_uid,playback_uid,customer_subdomain,title,description,scheduled_at FROM broadcast_settings WHERE id=1").first();
+    let live=false;
+    const provider=row&&row.broadcast_provider||"youtube";
+    if(row && Number(row.enabled)===1 && provider==="youtube" && /^[A-Za-z0-9_-]{11}$/.test(row.youtube_video_id||"")) live=true;
+    if(row && Number(row.enabled)===1 && provider==="cloudflare" && row.live_input_uid && env.CF_STREAM_API_TOKEN && env.CF_STREAM_ACCOUNT_ID) {
+      try {
+        const response=await fetch("https://api.cloudflare.com/client/v4/accounts/"+encodeURIComponent(env.CF_STREAM_ACCOUNT_ID)+"/stream/live_inputs/"+encodeURIComponent(row.live_input_uid),{headers:{Authorization:"Bearer "+env.CF_STREAM_API_TOKEN}});
+        if(response.ok){const payload=await response.json();const state=payload.result&&payload.result.status;live=state==="connected"||state==="reconnected";}
+      } catch(e) { live=false; }
+    }
+    return json({ok:true,item:{live,provider,youtubeVideoId:live&&provider==="youtube"?row.youtube_video_id:null,playbackUid:live&&provider==="cloudflare"?row.playback_uid:null,customerSubdomain:row.customer_subdomain||"",title:row.title||"BABS Live",description:row.description||"Live updates and public programmes",scheduledAt:row.scheduled_at||null}},200,{"Cache-Control":"no-store"});
+  }
+  if (path === "/api/public/events" && request.method === "GET") {
+    if(!env.DB)return json({ok:true,items:[]});
+    const result=await env.DB.prepare("SELECT id,title,description,venue,community,starts_at,ends_at FROM crm_events WHERE status='published' AND starts_at>=? ORDER BY starts_at LIMIT 20").bind(new Date().toISOString()).all();
+    return json({ok:true,items:result.results||[]},200,{"Cache-Control":"public, max-age=60, s-maxage=60"});
+  }
+  if (path === "/api/public/constituency-contact" && request.method === "POST") {
+    if(!env.DB)return json({ok:false,error:"Contact service unavailable."},503);
+    if(!originOk(request))return json({ok:false,error:"Origin validation failed."},403);
+    if(!await allowRateLimit(request,env,"crm-contact",5,60*60*1000))return json({ok:false,error:"Too many submissions. Please try again later."},429,{"Retry-After":"3600"});
+    const body=await request.json().catch(()=>null);
+    const name=clean(body&&body.fullName,120),email=clean(body&&body.email,180),phone=clean(body&&body.phone,40),community=clean(body&&body.community,100),message=clean(body&&body.message,2000),type=clean(body&&body.enquiryType,40);
+    if(!name||!message||!(body&&body.consentContact===true))return json({ok:false,error:"Name, message and consent to be contacted are required."},422);
+    await env.DB.prepare("INSERT INTO crm_contacts (id,full_name,email,phone,community,enquiry_type,message,consent_contact) VALUES (?,?,?,?,?,?,?,1)").bind(crypto.randomUUID(),name,email||null,phone||null,community||null,type||"general",message).run();
+    return json({ok:true,message:"Your message has been received."},201);
+  }
   if (path === "/api/public/navigation" && request.method === "GET") {
     const menu=env.DB?await env.DB.prepare("SELECT id FROM navigation_menus WHERE menu_key='primary'").first():null;
     const result=menu?await env.DB.prepare("SELECT label,url,target FROM navigation_items WHERE menu_id=? AND visible=1 ORDER BY sort_order,id").bind(menu.id).all():{results:[]};
@@ -543,6 +582,94 @@ async function api(request, env) {
   const auth = await requireUser(request, env);
   if (auth.error) return auth.error;
   const user = auth.user;
+  if (path === "/api/admin/broadcast" && request.method === "GET") {
+    if(!["super_admin","administrator","media_manager"].includes(user.role))return json({ok:false,error:"Forbidden."},403);
+    const row=await env.DB.prepare("SELECT enabled,broadcast_provider,youtube_video_id,live_input_uid,playback_uid,customer_subdomain,title,description,scheduled_at,updated_at FROM broadcast_settings WHERE id=1").first();
+    return json({ok:true,item:row||{}});
+  }
+  if (path === "/api/admin/broadcast" && request.method === "PUT") {
+    if(!["super_admin","administrator"].includes(user.role))return json({ok:false,error:"Forbidden."},403);
+    const fail=await requireMutation(request,env,user);if(fail)return fail;
+    const body=await request.json().catch(()=>null);
+    const enabled=body&&body.enabled===true?1:0;
+    const provider=clean(body&&body.provider,20).toLowerCase()||"youtube";
+    const title=clean(body&&body.title,120)||"BABS Live";
+    const description=clean(body&&body.description,500);
+    const playback=clean(body&&body.playbackUid,80);
+    const subdomain=clean(body&&body.customerSubdomain,120).replace(/[^a-z0-9-]/gi,"");
+    const youtubeVideoId=clean(body&&body.youtubeVideoId,20);
+    const scheduled=clean(body&&body.scheduledAt,40)||null;
+    if(!["youtube","cloudflare"].includes(provider))return json({ok:false,error:"Choose YouTube or Cloudflare as the broadcast provider."},422);
+    if(enabled&&provider==="youtube"&&!/^[A-Za-z0-9_-]{11}$/.test(youtubeVideoId))return json({ok:false,error:"Enter a valid 11-character YouTube video ID for the scheduled or live broadcast."},422);
+    const current=await env.DB.prepare("SELECT live_input_uid FROM broadcast_settings WHERE id=1").first();
+    if(enabled&&provider==="cloudflare"&&(!playback||!subdomain||!current||!current.live_input_uid||playback!==current.live_input_uid))return json({ok:false,error:"Create a Cloudflare live input first, then use its matching playback UID and customer code."},422);
+    await env.DB.prepare("UPDATE broadcast_settings SET enabled=?,broadcast_provider=?,youtube_video_id=?,playback_uid=?,customer_subdomain=?,title=?,description=?,scheduled_at=?,updated_by=?,updated_at=? WHERE id=1").bind(enabled,provider,provider==="youtube"?youtubeVideoId:null,playback||null,subdomain||null,title,description,scheduled,user.id,new Date().toISOString()).run();
+    await audit(env,user,"update","broadcast","1","Updated public broadcast settings.");
+    return json({ok:true});
+  }
+  if (path === "/api/admin/broadcast/create-input" && request.method === "POST") {
+    if(!["super_admin","administrator"].includes(user.role))return json({ok:false,error:"Forbidden."},403);
+    const fail=await requireMutation(request,env,user);if(fail)return fail;
+    if(!env.CF_STREAM_API_TOKEN||!env.CF_STREAM_ACCOUNT_ID)return json({ok:false,error:"Cloudflare Stream is not enabled or its server-side credentials are not configured."},503);
+    const response=await fetch("https://api.cloudflare.com/client/v4/accounts/"+encodeURIComponent(env.CF_STREAM_ACCOUNT_ID)+"/stream/live_inputs",{method:"POST",headers:{Authorization:"Bearer "+env.CF_STREAM_API_TOKEN,"Content-Type":"application/json"},body:JSON.stringify({meta:{name:"BABS Live"},recording:{mode:"automatic",allowedOrigins:["babatundeogunlade.com","www.babatundeogunlade.com"]}})});
+    const payload=await response.json().catch(()=>({}));
+    if(!response.ok||!payload.success)return json({ok:false,error:"Cloudflare could not create a live input. Confirm Stream entitlement and account permissions."},502);
+    const item=payload.result||{},uid=item.uid||"",rtmps=item.rtmps||{},webRtcUrl=item.webRTC&&item.webRTC.url||"";
+    if(!uid||!rtmps.streamKey)return json({ok:false,error:"Cloudflare returned an incomplete live input response."},502);
+    let customerCode="";
+    try{const host=new URL(webRtcUrl).hostname;const match=host.match(/^customer-([a-z0-9-]+)\.cloudflarestream\.com$/i);if(match)customerCode=match[1];}catch(e){}
+    await env.DB.prepare("UPDATE broadcast_settings SET live_input_uid=?,playback_uid=?,customer_subdomain=?,enabled=0,updated_by=?,updated_at=? WHERE id=1").bind(uid,uid,customerCode||null,user.id,new Date().toISOString()).run();
+    await audit(env,user,"create","broadcast_input",uid,"Created a Cloudflare Stream live input. Publishing key is returned once.");
+    return json({ok:true,item:{uid,rtmpsUrl:rtmps.url||"",streamKey:rtmps.streamKey,customerSubdomain:customerCode,webRTC:item.webRTC||null}},201);
+  }
+  if (path === "/api/crm/contacts" && request.method === "GET") {
+    if(!["super_admin","administrator"].includes(user.role))return json({ok:false,error:"Forbidden."},403);
+    const result=await env.DB.prepare("SELECT id,full_name,email,phone,community,enquiry_type,message,status,created_at,updated_at FROM crm_contacts ORDER BY created_at DESC LIMIT 300").all();
+    return json({ok:true,items:result.results||[]});
+  }
+  const crmContactMatch=path.match(/^\/api\/crm\/contacts\/([0-9a-f-]+)$/i);
+  if(crmContactMatch&&request.method==="PATCH"){
+    if(!["super_admin","administrator"].includes(user.role))return json({ok:false,error:"Forbidden."},403);
+    const fail=await requireMutation(request,env,user);if(fail)return fail;
+    const body=await request.json().catch(()=>null),status=clean(body&&body.status,30);
+    if(!["new","assigned","in_progress","resolved","archived"].includes(status))return json({ok:false,error:"Invalid contact status."},422);
+    const result=await env.DB.prepare("UPDATE crm_contacts SET status=?,updated_at=? WHERE id=?").bind(status,new Date().toISOString(),crmContactMatch[1]).run();
+    if(!result.meta||!result.meta.changes)return json({ok:false,error:"Contact not found."},404);
+    await audit(env,user,"update","crm_contact",crmContactMatch[1],"Updated constituency contact status.");
+    return json({ok:true});
+  }
+  if(path==="/api/crm/volunteers"&&request.method==="GET"){
+    if(!["super_admin","administrator"].includes(user.role))return json({ok:false,error:"Forbidden."},403);
+    const result=await env.DB.prepare("SELECT id,full_name,email,phone,community,availability,interests,status,created_at FROM crm_volunteers ORDER BY created_at DESC LIMIT 300").all();
+    return json({ok:true,items:result.results||[]});
+  }
+  const volunteerMatch=path.match(/^\/api\/crm\/volunteers\/([0-9a-f-]+)$/i);
+  if(volunteerMatch&&request.method==="PATCH"){
+    if(!["super_admin","administrator"].includes(user.role))return json({ok:false,error:"Forbidden."},403);
+    const fail=await requireMutation(request,env,user);if(fail)return fail;
+    const body=await request.json().catch(()=>null),status=clean(body&&body.status,30);
+    if(!["pending","approved","inactive","declined"].includes(status))return json({ok:false,error:"Invalid volunteer status."},422);
+    const result=await env.DB.prepare("UPDATE crm_volunteers SET status=?,updated_at=? WHERE id=?").bind(status,new Date().toISOString(),volunteerMatch[1]).run();
+    if(!result.meta||!result.meta.changes)return json({ok:false,error:"Volunteer not found."},404);
+    await audit(env,user,"update","crm_volunteer",volunteerMatch[1],"Updated volunteer status.");
+    return json({ok:true});
+  }
+  if(path==="/api/crm/events"&&request.method==="GET"){
+    if(!["super_admin","administrator","editor","viewer"].includes(user.role))return json({ok:false,error:"Forbidden."},403);
+    const result=await env.DB.prepare("SELECT id,title,description,venue,community,starts_at,ends_at,status,created_at FROM crm_events ORDER BY starts_at DESC LIMIT 200").all();
+    return json({ok:true,items:result.results||[]});
+  }
+  if(path==="/api/crm/events"&&request.method==="POST"){
+    if(!["super_admin","administrator","editor"].includes(user.role))return json({ok:false,error:"Forbidden."},403);
+    const fail=await requireMutation(request,env,user);if(fail)return fail;
+    const body=await request.json().catch(()=>null),title=clean(body&&body.title,160),starts=clean(body&&body.startsAt,40);
+    if(!title||!starts||!Number.isFinite(Date.parse(starts)))return json({ok:false,error:"A valid event title and start date are required."},422);
+    if(body&&body.endsAt&&(!Number.isFinite(Date.parse(body.endsAt))||Date.parse(body.endsAt)<Date.parse(starts)))return json({ok:false,error:"The event end time must be valid and not earlier than the start time."},422);
+    const id=crypto.randomUUID(),status=["draft","published"].includes(body&&body.status)?body.status:"draft";
+    await env.DB.prepare("INSERT INTO crm_events (id,title,description,venue,community,starts_at,ends_at,status,created_by) VALUES (?,?,?,?,?,?,?,?,?)").bind(id,title,clean(body&&body.description,2000),clean(body&&body.venue,200),clean(body&&body.community,100),new Date(starts).toISOString(),body&&body.endsAt?new Date(body.endsAt).toISOString():null,status,user.id).run();
+    await audit(env,user,"create","crm_event",id,"Created a constituency event.");
+    return json({ok:true,id},201);
+  }
   if (path === "/api/auth/logout" && request.method === "POST") return logoutRoute(request, env);
   if (path === "/api/dashboard" && request.method === "GET") {
     if (user.role === "author") return json({ ok: false, error: "Forbidden." }, 403);
