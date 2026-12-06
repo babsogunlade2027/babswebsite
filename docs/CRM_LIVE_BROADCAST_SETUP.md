@@ -2,12 +2,12 @@
 
 ## What this change adds
 
-- `/live.html`: public Cloudflare Stream player page with a clear offline state.
+- `/live.html`: public broadcast player supporting YouTube Live (recommended) and Cloudflare Stream, with a clear offline state.
 - Homepage BABS Live panel and link to community engagement.
 - `/engage.html`: consent-based constituency enquiry and volunteer registration.
 - `/admin/crm.html`: restricted administration for enquiries, volunteers, events and broadcast settings.
-- Worker API routes for public intake, CRM administration, event management and Cloudflare Stream input creation.
-- Migration `0005_constituency_crm_and_broadcast.sql`.
+- Worker API routes for public intake, CRM administration, event management, YouTube broadcast configuration and optional Cloudflare Stream input creation.
+- Migrations `0005_constituency_crm_and_broadcast.sql` and `0006_youtube_live_broadcast.sql`.
 
 CRM records are for voluntarily submitted service enquiries, event coordination and volunteer administration. Do not use them to infer political opinions, religion, ethnicity, health, or other sensitive characteristics, or to create political persuasion profiles. Restrict access and retention to the minimum necessary.
 
@@ -17,7 +17,7 @@ Cloudflare D1 resources:
 - Production: `babs-cms-production` (`ce86e7a4-c7d7-4630-8924-62e7b64aae73`)
 - Staging: `babs-cms-staging` (`22ddccb3-9d97-4260-88be-9af55a999e1d`)
 
-Migrations 0001–0005 have been applied to the staging database. Migration 0005 is also applied to production as an additive schema-only migration: it creates the CRM and broadcast tables and seeds an offline BABS Live settings row. It does not alter or delete existing content or user records.
+Migrations 0001–0006 have been applied to staging and production. Migration 0005 adds the CRM and broadcast tables; migration 0006 adds the broadcast provider and YouTube video ID fields. Both are additive schema changes and do not alter or delete existing content or user records.
 
 ## Important deployment isolation warning
 
@@ -33,7 +33,11 @@ Preview URL: https://crm-preview-babswebsite-preview.liberalreporters.workers.de
 
 The Worker preview URL is public. It contains only the staging database and should be used for controlled functional checks, not for real constituent information. The existing GitHub OAuth application callback is dynamically derived from the request hostname and is registered for the production hostname; administrator login on the preview hostname will require a separate OAuth app/callback configuration. The Netlify pull-request preview is a static preview and does not route its `/api/*` requests to this Worker.
 
-## Cloudflare Stream activation
+## YouTube Live (recommended no-additional-streaming-platform-cost option)
+
+The broadcast player supports YouTube Live without a YouTube API key or Cloudflare Stream subscription. An authorised administrator can open `/admin/crm.html`, select YouTube Live, enter the 11-character video ID for a scheduled or active broadcast, and enable public display. In YouTube Studio, verify the channel is eligible to live stream, schedule or start the event, and allow embedding. The player embeds through YouTube's privacy-enhanced `youtube-nocookie.com` host. The public player is enabled/disabled manually; its availability flag does not independently verify whether YouTube is currently transmitting.
+
+## Optional Cloudflare Stream activation
 
 Cloudflare Stream must be enabled on the account before a live input can be created. Current Stream API calls cannot create live inputs until the account has an active Stream entitlement.
 
@@ -62,9 +66,10 @@ The live input is configured for automatic recording and restricts embedding to 
 - Use the least-privilege role for every administrator and review activity logs.
 - Define a retention schedule and a documented deletion process for enquiry and volunteer records.
 
-## Verification checklist before production release
+## Verification checklist
 
-- [ ] Apply migration 0005 to the intended D1 database and verify all five CRM/broadcast tables.
+
+- [x] Apply migrations 0005 and 0006 to production and staging D1; verify the CRM and broadcast schema.
 - [ ] Verify production and staging Workers use separate D1 databases.
 - [ ] Verify GitHub OAuth login, logout, CSRF checks and administrator role restrictions.
 - [ ] Submit one test enquiry and one volunteer registration with consent.
@@ -72,7 +77,8 @@ The live input is configured for automatic recording and restricts embedding to 
 - [ ] Confirm only administrators can view or update CRM records.
 - [ ] Create, publish and display a test event.
 - [ ] Confirm public broadcast remains offline when no active live input exists.
-- [ ] Enable Stream, create a live input and test OBS RTMPS ingestion.
+- [ ] Configure a scheduled YouTube Live video ID, allow embedding in YouTube Studio, and test the public player before the first event.
+- [ ] Optional: enable Stream, create a live input and test OBS RTMPS ingestion.
 - [ ] Confirm the private stream key is never present in browser responses, D1, Git history or logs.
 - [ ] Confirm the player works on mobile and desktop and returns to offline after disconnect.
 - [ ] Verify HTTPS, CSP, accessibility, metadata, sitemap and page performance.
