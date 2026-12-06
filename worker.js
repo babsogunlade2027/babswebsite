@@ -11,7 +11,7 @@ const PUBLIC_CSP = [
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https://raw.githubusercontent.com https://res.cloudinary.com",
   "connect-src 'self'",
-  "frame-src https://*.cloudflarestream.com",
+  "frame-src https://*.cloudflarestream.com https://www.youtube-nocookie.com https://www.youtube.com",
   "frame-ancestors 'none'",
   "object-src 'none'",
   "base-uri 'self'",
@@ -520,15 +520,17 @@ async function api(request, env) {
   }
   if (path === "/api/public/broadcast" && request.method === "GET") {
     if (!env.DB) return json({ok:true,item:{live:false,title:"BABS Live",description:"Broadcast status is not configured."}},200,{"Cache-Control":"no-store"});
-    const row=await env.DB.prepare("SELECT enabled,live_input_uid,playback_uid,customer_subdomain,title,description FROM broadcast_settings WHERE id=1").first();
+    const row=await env.DB.prepare("SELECT enabled,broadcast_provider,youtube_video_id,live_input_uid,playback_uid,customer_subdomain,title,description,scheduled_at FROM broadcast_settings WHERE id=1").first();
     let live=false;
-    if(row && Number(row.enabled)===1 && row.live_input_uid && env.CF_STREAM_API_TOKEN && env.CF_STREAM_ACCOUNT_ID) {
+    const provider=row&&row.broadcast_provider||"youtube";
+    if(row && Number(row.enabled)===1 && provider==="youtube" && /^[A-Za-z0-9_-]{11}$/.test(row.youtube_video_id||"")) live=true;
+    if(row && Number(row.enabled)===1 && provider==="cloudflare" && row.live_input_uid && env.CF_STREAM_API_TOKEN && env.CF_STREAM_ACCOUNT_ID) {
       try {
         const response=await fetch("https://api.cloudflare.com/client/v4/accounts/"+encodeURIComponent(env.CF_STREAM_ACCOUNT_ID)+"/stream/live_inputs/"+encodeURIComponent(row.live_input_uid),{headers:{Authorization:"Bearer "+env.CF_STREAM_API_TOKEN}});
         if(response.ok){const payload=await response.json();const state=payload.result&&payload.result.status;live=state==="connected"||state==="reconnected";}
       } catch(e) { live=false; }
     }
-    return json({ok:true,item:{live,playbackUid:live?row.playback_uid:null,customerSubdomain:row.customer_subdomain||"",title:row.title||"BABS Live",description:row.description||"Live updates and public programmes"}},200,{"Cache-Control":"no-store"});
+    return json({ok:true,item:{live,provider,youtubeVideoId:live&&provider==="youtube"?row.youtube_video_id:null,playbackUid:live&&provider==="cloudflare"?row.playback_uid:null,customerSubdomain:row.customer_subdomain||"",title:row.title||"BABS Live",description:row.description||"Live updates and public programmes",scheduledAt:row.scheduled_at||null}},200,{"Cache-Control":"no-store"});
   }
   if (path === "/api/public/events" && request.method === "GET") {
     if(!env.DB)return json({ok:true,items:[]});
@@ -582,7 +584,7 @@ async function api(request, env) {
   const user = auth.user;
   if (path === "/api/admin/broadcast" && request.method === "GET") {
     if(!["super_admin","administrator","media_manager"].includes(user.role))return json({ok:false,error:"Forbidden."},403);
-    const row=await env.DB.prepare("SELECT enabled,live_input_uid,playback_uid,customer_subdomain,title,description,scheduled_at,updated_at FROM broadcast_settings WHERE id=1").first();
+    const row=await env.DB.prepare("SELECT enabled,broadcast_provider,youtube_video_id,live_input_uid,playback_uid,customer_subdomain,title,description,scheduled_at,updated_at FROM broadcast_settings WHERE id=1").first();
     return json({ok:true,item:row||{}});
   }
   if (path === "/api/admin/broadcast" && request.method === "PUT") {
@@ -590,14 +592,18 @@ async function api(request, env) {
     const fail=await requireMutation(request,env,user);if(fail)return fail;
     const body=await request.json().catch(()=>null);
     const enabled=body&&body.enabled===true?1:0;
+    const provider=clean(body&&body.provider,20).toLowerCase()||"youtube";
     const title=clean(body&&body.title,120)||"BABS Live";
     const description=clean(body&&body.description,500);
     const playback=clean(body&&body.playbackUid,80);
     const subdomain=clean(body&&body.customerSubdomain,120).replace(/[^a-z0-9-]/gi,"");
+    const youtubeVideoId=clean(body&&body.youtubeVideoId,20);
     const scheduled=clean(body&&body.scheduledAt,40)||null;
+    if(!["youtube","cloudflare"].includes(provider))return json({ok:false,error:"Choose YouTube or Cloudflare as the broadcast provider."},422);
+    if(enabled&&provider==="youtube"&&!/^[A-Za-z0-9_-]{11}$/.test(youtubeVideoId))return json({ok:false,error:"Enter a valid 11-character YouTube video ID for the scheduled or live broadcast."},422);
     const current=await env.DB.prepare("SELECT live_input_uid FROM broadcast_settings WHERE id=1").first();
-    if(enabled&&(!playback||!subdomain||!current||!current.live_input_uid||playback!==current.live_input_uid))return json({ok:false,error:"Create a live input first, then use its matching playback UID and the Cloudflare customer code before enabling the public player."},422);
-    await env.DB.prepare("UPDATE broadcast_settings SET enabled=?,playback_uid=?,customer_subdomain=?,title=?,description=?,scheduled_at=?,updated_by=?,updated_at=? WHERE id=1").bind(enabled,playback||null,subdomain||null,title,description,scheduled,user.id,new Date().toISOString()).run();
+    if(enabled&&provider==="cloudflare"&&(!playback||!subdomain||!current||!current.live_input_uid||playback!==current.live_input_uid))return json({ok:false,error:"Create a Cloudflare live input first, then use its matching playback UID and customer code."},422);
+    await env.DB.prepare("UPDATE broadcast_settings SET enabled=?,broadcast_provider=?,youtube_video_id=?,playback_uid=?,customer_subdomain=?,title=?,description=?,scheduled_at=?,updated_by=?,updated_at=? WHERE id=1").bind(enabled,provider,provider==="youtube"?youtubeVideoId:null,playback||null,subdomain||null,title,description,scheduled,user.id,new Date().toISOString()).run();
     await audit(env,user,"update","broadcast","1","Updated public broadcast settings.");
     return json({ok:true});
   }
