@@ -508,6 +508,16 @@ async function api(request, env) {
   if (path === "/api/auth") return authStart(request, env);
   if (path === "/api/callback") return authCallback(request, env);
   if (path === "/api/public/articles" && request.method === "GET") return publicArticles(env);
+  if (path === "/api/public/volunteer" && request.method === "POST") {
+    if(!env.DB)return json({ok:false,error:"Volunteer registration is unavailable."},503);
+    if(!originOk(request))return json({ok:false,error:"Origin validation failed."},403);
+    if(!await allowRateLimit(request,env,"crm-volunteer",3,60*60*1000))return json({ok:false,error:"Too many submissions. Please try again later."},429,{"Retry-After":"3600"});
+    const body=await request.json().catch(()=>null);
+    const name=clean(body&&body.fullName,120),phone=clean(body&&body.phone,40),email=clean(body&&body.email,180),community=clean(body&&body.community,100),availability=clean(body&&body.availability,200),interests=clean(body&&body.interests,500);
+    if(!name||!phone||!(body&&body.consentContact===true))return json({ok:false,error:"Name, phone number and consent to be contacted are required."},422);
+    await env.DB.prepare("INSERT INTO crm_volunteers (id,full_name,email,phone,community,availability,interests,consent_contact) VALUES (?,?,?,?,?,?,?,1)").bind(crypto.randomUUID(),name,email||null,phone,community||null,availability||null,interests||null).run();
+    return json({ok:true,message:"Your volunteer registration has been received."},201);
+  }
   if (path === "/api/public/broadcast" && request.method === "GET") {
     if (!env.DB) return json({ok:true,item:{live:false,title:"BABS Live",description:"Broadcast status is not configured."}},200,{"Cache-Control":"no-store"});
     const row=await env.DB.prepare("SELECT enabled,live_input_uid,playback_uid,customer_subdomain,title,description FROM broadcast_settings WHERE id=1").first();
@@ -599,7 +609,7 @@ async function api(request, env) {
     if(!response.ok||!payload.success)return json({ok:false,error:"Cloudflare could not create a live input. Confirm Stream entitlement and account permissions."},502);
     const item=payload.result||{},uid=item.uid||"",rtmps=item.rtmps||{};
     if(!uid||!rtmps.streamKey)return json({ok:false,error:"Cloudflare returned an incomplete live input response."},502);
-    await env.DB.prepare("UPDATE broadcast_settings SET live_input_uid=?,enabled=0,updated_by=?,updated_at=? WHERE id=1").bind(uid,user.id,new Date().toISOString()).run();
+    await env.DB.prepare("UPDATE broadcast_settings SET live_input_uid=?,playback_uid=?,enabled=0,updated_by=?,updated_at=? WHERE id=1").bind(uid,uid,user.id,new Date().toISOString()).run();
     await audit(env,user,"create","broadcast_input",uid,"Created a Cloudflare Stream live input. Publishing key is returned once.");
     return json({ok:true,item:{uid,rtmpsUrl:rtmps.url||"",streamKey:rtmps.streamKey,webRTC:item.webRTC||null}},201);
   }
