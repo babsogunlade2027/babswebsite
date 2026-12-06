@@ -53,9 +53,9 @@ document.getElementById('year').textContent=new Date().getFullYear();
   if(!response.ok)throw new Error('Broadcast status unavailable');
   const data=await response.json(),item=data.item||{};
   title.textContent=item.title||'BABS Live';desc.textContent=item.description||'Broadcasts will appear here when the channel is live.';
-  if(item.live&&item.playbackUid){
-   state.textContent='● LIVE';state.className='text-xs font-bold rounded-full px-3 py-2 bg-red-100 text-red-700';
-   const frame=document.createElement('iframe');frame.src='https://customer-'+(item.customerSubdomain||'').replace(/[^a-z0-9-]/gi,'')+'.cloudflarestream.com/'+encodeURIComponent(item.playbackUid)+'/iframe';frame.title='BABS Live broadcast';frame.allow='accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;';frame.allowFullscreen=true;frame.loading='lazy';frame.className='w-full h-full border-0';player.replaceChildren(frame);
+  if(item.live&&(item.provider==='youtube'?item.youtubeVideoId:item.playbackUid)){
+   state.textContent=item.provider==='youtube'?'BROADCAST AVAILABLE':'● LIVE';state.className='text-xs font-bold rounded-full px-3 py-2 bg-red-100 text-red-700';
+   const frame=document.createElement('iframe');frame.src=item.provider==='youtube'?'https://www.youtube-nocookie.com/embed/'+encodeURIComponent(item.youtubeVideoId)+'?rel=0':'https://customer-'+(item.customerSubdomain||'').replace(/[^a-z0-9-]/gi,'')+'.cloudflarestream.com/'+encodeURIComponent(item.playbackUid)+'/iframe';frame.title='BABS Live broadcast';frame.allow='accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;';frame.allowFullscreen=true;frame.loading='lazy';frame.className='w-full h-full border-0';player.replaceChildren(frame);
   }else{
    state.textContent='OFFLINE';state.className='text-xs font-bold rounded-full px-3 py-2 bg-slate-100 text-slate-600';
    player.innerHTML='<div><div class="text-4xl mb-3">▶</div><p class="font-semibold text-xl">We are currently offline</p><p class="text-sm text-white/70 mt-2">Please check back for the next live programme.</p></div>';
