@@ -23,15 +23,15 @@ Migrations 0001–0006 have been applied to staging and production. Migration 00
 
 The Cloudflare Worker Custom Domains API currently reports both `babatundeogunlade.com` and `www.babatundeogunlade.com` attached to Worker `babswebsite-preview` in its production environment. That Worker currently has a D1 binding named `DB` pointing at the production database. The separate `babs07` Worker has no bindings in its settings.
 
-Do not deploy this branch to the attached production Worker until its binding and release configuration has been reviewed. The preview Worker must be moved to the staging D1 database while preserving its existing GitHub OAuth secret binding. The OAuth secret is write-only and was not copied or overwritten. Configure the staging binding through the Cloudflare dashboard or a reviewed Worker version update that inherits/preserves the existing secret binding. Verify that the production domains remain attached to the intended production deployment.
+Release status (6 December 2026): production deployment is now version 31 of Worker `babswebsite-preview`, using the production D1 database and the `main` content branch. The deployment preserved the existing GitHub OAuth secret bindings. Both production custom domains remain attached to the Worker in the production environment. The isolated preview remains separate and uses staging D1.
 
 ## Isolated Worker preview
 
-A non-production Worker version has been uploaded as version 29 with alias `crm-preview`. It uses the staging D1 database and reads public site assets from branch `feature/crm-live-broadcast-upgrade`. GitHub OAuth secret bindings are inherited without exposing their values. Production traffic was not shifted.
+A non-production Worker version has been uploaded as version 30 with alias `crm-preview`. It uses the staging D1 database and reads public site assets from branch `feature/crm-live-broadcast-upgrade`. GitHub OAuth secret bindings are inherited without exposing their values. Production traffic was not shifted.
 
 Preview URL: https://crm-preview-babswebsite-preview.liberalreporters.workers.dev
 
-The Worker preview URL is public. It contains only the staging database and should be used for controlled functional checks, not for real constituent information. The existing GitHub OAuth application callback is dynamically derived from the request hostname and is registered for the production hostname; administrator login on the preview hostname will require a separate OAuth app/callback configuration. The Netlify pull-request preview is a static preview and does not route its `/api/*` requests to this Worker.
+The Worker preview URL is public. It contains only the staging database and should be used for controlled functional checks, not for real constituent information. The production release is version 31 and uses the production D1 database. The existing GitHub OAuth application callback is dynamically derived from the request hostname and is registered for the production hostname; administrator login on the preview hostname will require a separate OAuth app/callback configuration. The Netlify pull-request preview is a static preview and does not route its `/api/*` requests to this Worker.
 
 ## YouTube Live (recommended no-additional-streaming-platform-cost option)
 
@@ -70,7 +70,7 @@ The live input is configured for automatic recording and restricts embedding to 
 
 
 - [x] Apply migrations 0005 and 0006 to production and staging D1; verify the CRM and broadcast schema.
-- [ ] Verify production and staging Workers use separate D1 databases.
+- [x] Verify production version 31 and staging preview version 30 use separate D1 databases.
 - [ ] Verify GitHub OAuth login, logout, CSRF checks and administrator role restrictions.
 - [ ] Submit one test enquiry and one volunteer registration with consent.
 - [ ] Confirm missing consent and excessive submissions are rejected.
@@ -82,4 +82,5 @@ The live input is configured for automatic recording and restricts embedding to 
 - [ ] Confirm the private stream key is never present in browser responses, D1, Git history or logs.
 - [ ] Confirm the player works on mobile and desktop and returns to offline after disconnect.
 - [ ] Verify HTTPS, CSP, accessibility, metadata, sitemap and page performance.
-- [ ] Review the deployment diff and retain a rollback plan before production release.
+- [x] Review the deployment diff and preserve the previous production Worker version for rollback.
+- [ ] Perform browser-based production smoke tests for OAuth admin access, contact/volunteer intake and the YouTube embed.
