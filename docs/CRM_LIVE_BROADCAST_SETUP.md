@@ -17,7 +17,7 @@ Cloudflare D1 resources:
 - Production: `babs-cms-production` (`ce86e7a4-c7d7-4630-8924-62e7b64aae73`)
 - Staging: `babs-cms-staging` (`22ddccb3-9d97-4260-88be-9af55a999e1d`)
 
-Migrations 0001–0006 have been applied to staging and production. Migration 0005 adds the CRM and broadcast tables; migration 0006 adds the broadcast provider and YouTube video ID fields. Both are additive schema changes and do not alter or delete existing content or user records.
+Migrations 0005 and 0006 have been applied to both production and staging D1. Migration 0005 adds the CRM and broadcast tables; migration 0006 adds the broadcast provider and YouTube video ID fields. Both are additive schema changes and do not alter or delete existing content or user records.
 
 ## Important deployment isolation warning
 
