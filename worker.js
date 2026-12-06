@@ -1004,6 +1004,12 @@ export default {
   },
   async fetch(request,env) {
     const url=new URL(request.url);
+    // The apex hostname is the single canonical public origin. Keep API requests
+    // on their original host so OAuth state cookies and POST submissions are not broken.
+    if(url.hostname==="www.babatundeogunlade.com" && (request.method==="GET"||request.method==="HEAD") && !url.pathname.startsWith("/api/")) {
+      url.hostname="babatundeogunlade.com";
+      return Response.redirect(url.toString(),301);
+    }
     if(url.pathname==="/.well-known/assetlinks.json" && request.method==="GET") {
       const response=await serveFile(".well-known/assetlinks.json",false,env);
       const h=new Headers(response.headers);h.set("Content-Type","application/json");
