@@ -608,11 +608,13 @@ async function api(request, env) {
     const response=await fetch("https://api.cloudflare.com/client/v4/accounts/"+encodeURIComponent(env.CF_STREAM_ACCOUNT_ID)+"/stream/live_inputs",{method:"POST",headers:{Authorization:"Bearer "+env.CF_STREAM_API_TOKEN,"Content-Type":"application/json"},body:JSON.stringify({meta:{name:"BABS Live"},recording:{mode:"automatic",allowedOrigins:["babatundeogunlade.com","www.babatundeogunlade.com"]}})});
     const payload=await response.json().catch(()=>({}));
     if(!response.ok||!payload.success)return json({ok:false,error:"Cloudflare could not create a live input. Confirm Stream entitlement and account permissions."},502);
-    const item=payload.result||{},uid=item.uid||"",rtmps=item.rtmps||{};
+    const item=payload.result||{},uid=item.uid||"",rtmps=item.rtmps||{},webRtcUrl=item.webRTC&&item.webRTC.url||"";
     if(!uid||!rtmps.streamKey)return json({ok:false,error:"Cloudflare returned an incomplete live input response."},502);
-    await env.DB.prepare("UPDATE broadcast_settings SET live_input_uid=?,playback_uid=?,enabled=0,updated_by=?,updated_at=? WHERE id=1").bind(uid,uid,user.id,new Date().toISOString()).run();
+    let customerCode="";
+    try{const host=new URL(webRtcUrl).hostname;const match=host.match(/^customer-([a-z0-9-]+)\\.cloudflarestream\\.com$/i);if(match)customerCode=match[1];}catch(e){}
+    await env.DB.prepare("UPDATE broadcast_settings SET live_input_uid=?,playback_uid=?,customer_subdomain=?,enabled=0,updated_by=?,updated_at=? WHERE id=1").bind(uid,uid,customerCode||null,user.id,new Date().toISOString()).run();
     await audit(env,user,"create","broadcast_input",uid,"Created a Cloudflare Stream live input. Publishing key is returned once.");
-    return json({ok:true,item:{uid,rtmpsUrl:rtmps.url||"",streamKey:rtmps.streamKey,webRTC:item.webRTC||null}},201);
+    return json({ok:true,item:{uid,rtmpsUrl:rtmps.url||"",streamKey:rtmps.streamKey,customerSubdomain:customerCode,webRTC:item.webRTC||null}},201);
   }
   if (path === "/api/crm/contacts" && request.method === "GET") {
     if(!["super_admin","administrator"].includes(user.role))return json({ok:false,error:"Forbidden."},403);
