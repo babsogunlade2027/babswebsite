@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en-NG">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#0A2540">
+<title>BABS Live | Hon. Babatunde Sunday Ogunlade</title>
+<meta name="description" content="Watch BABS Live: public updates, community engagements and programmes from Hon. Babatunde Sunday Ogunlade.">
+<link rel="canonical" href="https://babatundeogunlade.com/live.html">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>body{font-family:Inter,system-ui,sans-serif;background:#f5f7fa}.brand{background:#0a2540}.gold{color:#d4af37}.player{aspect-ratio:16/9;background:#07152f}a:focus-visible{outline:3px solid #d4af37;outline-offset:3px}</style>
+</head>
+<body class="text-slate-900">
+<header class="brand text-white">
+ <div class="max-w-6xl mx-auto px-5 py-5 flex items-center justify-between gap-4">
+  <a href="/" class="font-extrabold tracking-wide text-xl">BABS <span class="gold">LIVE</span></a>
+  <a href="/" class="text-sm font-semibold hover:underline">← Back to homepage</a>
+ </div>
+</header>
+<main class="max-w-6xl mx-auto px-5 py-12">
+ <div class="mb-7">
+  <p class="uppercase tracking-[.2em] text-xs font-bold gold">Official broadcast channel</p>
+  <h1 class="text-3xl md:text-5xl font-extrabold mt-2">BABS Live</h1>
+  <p class="text-slate-600 mt-3 max-w-2xl">Public programmes, community conversations and official updates from Hon. Babatunde Sunday Ogunlade.</p>
+ </div>
+ <section class="bg-white rounded-2xl shadow-sm p-4 md:p-6">
+  <div class="flex items-center justify-between gap-3 mb-4">
+   <h2 id="broadcast-title" class="font-bold text-lg">BABS Live</h2>
+   <span id="broadcast-state" class="text-xs font-bold rounded-full px-3 py-2 bg-slate-100 text-slate-600" aria-live="polite">CHECKING STATUS</span>
+  </div>
+  <div id="broadcast-player" class="player rounded-xl overflow-hidden flex items-center justify-center text-white text-center p-6">
+   <div><div class="text-4xl mb-3">▶</div><p class="font-semibold">Checking broadcast availability…</p></div>
+  </div>
+  <p id="broadcast-description" class="text-slate-600 text-sm mt-4">Broadcasts will appear here when the channel is live.</p>
+ </section>
+ <section class="grid md:grid-cols-2 gap-5 mt-8">
+  <article class="bg-white rounded-xl p-6"><h2 class="font-bold text-lg">Previous broadcasts</h2><p class="text-sm text-slate-600 mt-2">Recorded programmes will be listed here when recording and archive integration is enabled.</p></article>
+  <article class="bg-white rounded-xl p-6"><h2 class="font-bold text-lg">Broadcast information</h2><p class="text-sm text-slate-600 mt-2">For programme announcements and official updates, return to the homepage and follow the published news and events.</p></article>
+ </section>
+</main>
+<footer class="brand text-white mt-12"><div class="max-w-6xl mx-auto px-5 py-8 text-sm text-white/70">© <span id="year"></span> BABS Ogunlade. Official public information platform.</div></footer>
+<script>
+document.getElementById('year').textContent=new Date().getFullYear();
+(async function(){
+ const state=document.getElementById('broadcast-state'),player=document.getElementById('broadcast-player'),title=document.getElementById('broadcast-title'),desc=document.getElementById('broadcast-description');
+ try{
+  const response=await fetch('/api/public/broadcast',{headers:{Accept:'application/json'},cache:'no-store'});
+  if(!response.ok)throw new Error('Broadcast status unavailable');
+  const data=await response.json(),item=data.item||{};
+  title.textContent=item.title||'BABS Live';desc.textContent=item.description||'Broadcasts will appear here when the channel is live.';
+  if(item.live&&item.playbackUid){
+   state.textContent='● LIVE';state.className='text-xs font-bold rounded-full px-3 py-2 bg-red-100 text-red-700';
+   const frame=document.createElement('iframe');frame.src='https://customer-'+(item.customerSubdomain||'').replace(/[^a-z0-9-]/gi,'')+'.cloudflarestream.com/'+encodeURIComponent(item.playbackUid)+'/iframe';frame.title='BABS Live broadcast';frame.allow='accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;';frame.allowFullscreen=true;frame.loading='lazy';frame.className='w-full h-full border-0';player.replaceChildren(frame);
+  }else{
+   state.textContent='OFFLINE';state.className='text-xs font-bold rounded-full px-3 py-2 bg-slate-100 text-slate-600';
+   player.innerHTML='<div><div class="text-4xl mb-3">▶</div><p class="font-semibold text-xl">We are currently offline</p><p class="text-sm text-white/70 mt-2">Please check back for the next live programme.</p></div>';
+  }
+ }catch(e){state.textContent='STATUS UNAVAILABLE';player.innerHTML='<p class="text-white/80">The broadcast status could not be loaded. Please try again later.</p>';}
+})();
+</script>
+</body></html>
