@@ -595,7 +595,8 @@ async function api(request, env) {
     const playback=clean(body&&body.playbackUid,80);
     const subdomain=clean(body&&body.customerSubdomain,120).replace(/[^a-z0-9-]/gi,"");
     const scheduled=clean(body&&body.scheduledAt,40)||null;
-    if(enabled&&(!playback||!subdomain))return json({ok:false,error:"A playback UID and Cloudflare customer subdomain are required before enabling the public player."},422);
+    const current=await env.DB.prepare("SELECT live_input_uid FROM broadcast_settings WHERE id=1").first();
+    if(enabled&&(!playback||!subdomain||!current||!current.live_input_uid||playback!==current.live_input_uid))return json({ok:false,error:"Create a live input first, then use its matching playback UID and the Cloudflare customer code before enabling the public player."},422);
     await env.DB.prepare("UPDATE broadcast_settings SET enabled=?,playback_uid=?,customer_subdomain=?,title=?,description=?,scheduled_at=?,updated_by=?,updated_at=? WHERE id=1").bind(enabled,playback||null,subdomain||null,title,description,scheduled,user.id,new Date().toISOString()).run();
     await audit(env,user,"update","broadcast","1","Updated public broadcast settings.");
     return json({ok:true});
@@ -655,6 +656,7 @@ async function api(request, env) {
     const fail=await requireMutation(request,env,user);if(fail)return fail;
     const body=await request.json().catch(()=>null),title=clean(body&&body.title,160),starts=clean(body&&body.startsAt,40);
     if(!title||!starts||!Number.isFinite(Date.parse(starts)))return json({ok:false,error:"A valid event title and start date are required."},422);
+    if(body&&body.endsAt&&(!Number.isFinite(Date.parse(body.endsAt))||Date.parse(body.endsAt)<Date.parse(starts)))return json({ok:false,error:"The event end time must be valid and not earlier than the start time."},422);
     const id=crypto.randomUUID(),status=["draft","published"].includes(body&&body.status)?body.status:"draft";
     await env.DB.prepare("INSERT INTO crm_events (id,title,description,venue,community,starts_at,ends_at,status,created_by) VALUES (?,?,?,?,?,?,?,?,?)").bind(id,title,clean(body&&body.description,2000),clean(body&&body.venue,200),clean(body&&body.community,100),new Date(starts).toISOString(),body&&body.endsAt?new Date(body.endsAt).toISOString():null,status,user.id).run();
     await audit(env,user,"create","crm_event",id,"Created a constituency event.");
