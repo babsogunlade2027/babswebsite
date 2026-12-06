@@ -11,7 +11,7 @@ const PUBLIC_CSP = [
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https://raw.githubusercontent.com https://res.cloudinary.com",
   "connect-src 'self'",
-  "frame-src https://customer-*.cloudflarestream.com",
+  "frame-src https://*.cloudflarestream.com",
   "frame-ancestors 'none'",
   "object-src 'none'",
   "base-uri 'self'",
