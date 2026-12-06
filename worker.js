@@ -525,7 +525,7 @@ async function api(request, env) {
     if(row && Number(row.enabled)===1 && row.live_input_uid && env.CF_STREAM_API_TOKEN && env.CF_STREAM_ACCOUNT_ID) {
       try {
         const response=await fetch("https://api.cloudflare.com/client/v4/accounts/"+encodeURIComponent(env.CF_STREAM_ACCOUNT_ID)+"/stream/live_inputs/"+encodeURIComponent(row.live_input_uid),{headers:{Authorization:"Bearer "+env.CF_STREAM_API_TOKEN}});
-        if(response.ok){const payload=await response.json();const state=payload.result&&payload.result.status&&payload.result.status.state;live=state==="connected";}
+        if(response.ok){const payload=await response.json();const state=payload.result&&payload.result.status;live=state==="connected"||state==="reconnected";}
       } catch(e) { live=false; }
     }
     return json({ok:true,item:{live,playbackUid:live?row.playback_uid:null,customerSubdomain:row.customer_subdomain||"",title:row.title||"BABS Live",description:row.description||"Live updates and public programmes"}},200,{"Cache-Control":"no-store"});
@@ -604,7 +604,7 @@ async function api(request, env) {
     if(!["super_admin","administrator"].includes(user.role))return json({ok:false,error:"Forbidden."},403);
     const fail=await requireMutation(request,env,user);if(fail)return fail;
     if(!env.CF_STREAM_API_TOKEN||!env.CF_STREAM_ACCOUNT_ID)return json({ok:false,error:"Cloudflare Stream is not enabled or its server-side credentials are not configured."},503);
-    const response=await fetch("https://api.cloudflare.com/client/v4/accounts/"+encodeURIComponent(env.CF_STREAM_ACCOUNT_ID)+"/stream/live_inputs",{method:"POST",headers:{Authorization:"Bearer "+env.CF_STREAM_API_TOKEN,"Content-Type":"application/json"},body:JSON.stringify({meta:{name:"BABS Live"},recording:{mode:"automatic"}})});
+    const response=await fetch("https://api.cloudflare.com/client/v4/accounts/"+encodeURIComponent(env.CF_STREAM_ACCOUNT_ID)+"/stream/live_inputs",{method:"POST",headers:{Authorization:"Bearer "+env.CF_STREAM_API_TOKEN,"Content-Type":"application/json"},body:JSON.stringify({meta:{name:"BABS Live"},recording:{mode:"automatic",allowedOrigins:["babatundeogunlade.com","www.babatundeogunlade.com"]}})});
     const payload=await response.json().catch(()=>({}));
     if(!response.ok||!payload.success)return json({ok:false,error:"Cloudflare could not create a live input. Confirm Stream entitlement and account permissions."},502);
     const item=payload.result||{},uid=item.uid||"",rtmps=item.rtmps||{};
