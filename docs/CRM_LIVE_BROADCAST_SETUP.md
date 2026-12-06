@@ -25,6 +25,14 @@ The Cloudflare Worker Custom Domains API currently reports both `babatundeogunla
 
 Do not deploy this branch to the attached production Worker until its binding and release configuration has been reviewed. The preview Worker must be moved to the staging D1 database while preserving its existing GitHub OAuth secret binding. The OAuth secret is write-only and was not copied or overwritten. Configure the staging binding through the Cloudflare dashboard or a reviewed Worker version update that inherits/preserves the existing secret binding. Verify that the production domains remain attached to the intended production deployment.
 
+## Isolated Worker preview
+
+A non-production Worker version has been uploaded as version 29 with alias `crm-preview`. It uses the staging D1 database and reads public site assets from branch `feature/crm-live-broadcast-upgrade`. GitHub OAuth secret bindings are inherited without exposing their values. Production traffic was not shifted.
+
+Preview URL: https://crm-preview-babswebsite-preview.liberalreporters.workers.dev
+
+The Worker preview URL is public. It contains only the staging database and should be used for controlled functional checks, not for real constituent information. The existing GitHub OAuth application callback is dynamically derived from the request hostname and is registered for the production hostname; administrator login on the preview hostname will require a separate OAuth app/callback configuration. The Netlify pull-request preview is a static preview and does not route its `/api/*` requests to this Worker.
+
 ## Cloudflare Stream activation
 
 Cloudflare Stream must be enabled on the account before a live input can be created. Current Stream API calls cannot create live inputs until the account has an active Stream entitlement.
