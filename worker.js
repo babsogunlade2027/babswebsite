@@ -503,6 +503,65 @@ async function publicArticles(env) {
   }));
   return json({ ok: true, items }, 200, { "Cache-Control": "public, max-age=60, s-maxage=60" });
 }
+
+const MEDIA_LIMITS = { image: 10 * 1024 * 1024, video: 50 * 1024 * 1024, document: 20 * 1024 * 1024 };
+const MEDIA_TYPES = {
+  "image/jpeg": { kind: "image", ext: "jpg" }, "image/png": { kind: "image", ext: "png" },
+  "image/webp": { kind: "image", ext: "webp" }, "image/gif": { kind: "image", ext: "gif" },
+  "image/avif": { kind: "image", ext: "avif" }, "video/mp4": { kind: "video", ext: "mp4" },
+  "video/webm": { kind: "video", ext: "webm" }, "application/pdf": { kind: "document", ext: "pdf" }
+};
+function mediaSignature(bytes, mime) {
+  const ascii = (start, length) => String.fromCharCode(...bytes.slice(start, start + length));
+  if (mime === "image/jpeg") return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (mime === "image/png") return ascii(1,3) === "PNG" && bytes[0] === 0x89;
+  if (mime === "image/gif") return ascii(0,6) === "GIF87a" || ascii(0,6) === "GIF89a";
+  if (mime === "image/webp") return ascii(0,4) === "RIFF" && ascii(8,4) === "WEBP";
+  if (mime === "image/avif") return ascii(4,4) === "ftyp" && ["avif","avis"].includes(ascii(8,4));
+  if (mime === "video/mp4") return ascii(4,4) === "ftyp";
+  if (mime === "video/webm") return bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3;
+  if (mime === "application/pdf") return ascii(0,5) === "%PDF-";
+  return false;
+}
+function mediaDimensions(bytes, mime) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  try {
+    if (mime === "image/png" && bytes.length >= 24) return { width: view.getUint32(16), height: view.getUint32(20) };
+    if (mime === "image/gif" && bytes.length >= 10) return { width: view.getUint16(6, true), height: view.getUint16(8, true) };
+    if (mime === "image/webp" && bytes.length >= 30 && String.fromCharCode(...bytes.slice(12,16)) === "VP8X") {
+      return { width: 1 + bytes[24] + (bytes[25] << 8) + (bytes[26] << 16), height: 1 + bytes[27] + (bytes[28] << 8) + (bytes[29] << 16) };
+    }
+    if (mime === "image/jpeg" && bytes.length > 4) {
+      let offset = 2;
+      while (offset + 9 < bytes.length) {
+        if (bytes[offset] !== 0xff) { offset++; continue; }
+        const marker = bytes[offset + 1], length = view.getUint16(offset + 2);
+        if ([0xc0,0xc1,0xc2,0xc3,0xc5,0xc6,0xc7,0xc9,0xca,0xcb,0xcd,0xce,0xcf].includes(marker)) {
+          return { width: view.getUint16(offset + 7), height: view.getUint16(offset + 5) };
+        }
+        if (length < 2) break;
+        offset += 2 + length;
+      }
+    }
+  } catch (_) {}
+  return { width: null, height: null };
+}
+async function serveMedia(request, env, key) {
+  if (!env.MEDIA) return text("Media storage is unavailable.", 503, { "Cache-Control": "no-store" });
+  let object;
+  try { object = await env.MEDIA.get(key); } catch (_) { return text("Media storage is temporarily unavailable.", 503); }
+  if (!object) return text("Media not found.", 404, { "Cache-Control": "public, max-age=60" });
+  const h = new Headers();
+  object.writeHttpMetadata(h);
+  h.set("Content-Type", object.httpMetadata && object.httpMetadata.contentType || "application/octet-stream");
+  h.set("Cache-Control", "public, max-age=31536000, immutable");
+  h.set("X-Content-Type-Options", "nosniff");
+  h.set("Content-Disposition", "inline");
+  if (object.httpEtag) h.set("ETag", object.httpEtag);
+  if (request.method === "HEAD") return new Response(null, { status: 200, headers: h });
+  return new Response(object.body, { status: 200, headers: h });
+}
+
 async function api(request, env) {
   const path = new URL(request.url).pathname;
   if (path === "/api/auth") return authStart(request, env);
@@ -582,6 +641,53 @@ async function api(request, env) {
   const auth = await requireUser(request, env);
   if (auth.error) return auth.error;
   const user = auth.user;
+
+  if (path === "/api/admin/media" && request.method === "GET") {
+    if (!can(user, "read", "media")) return json({ ok: false, error: "Forbidden." }, 403);
+    const result = await env.DB.prepare("SELECT id,object_key,original_filename,mime_type,media_kind,size_bytes,width,height,alt_text,caption,uploaded_by,created_at FROM media ORDER BY created_at DESC LIMIT 500").all();
+    return json({ ok: true, items: (result.results || []).map(item => ({ ...item, public_url: "/media/" + item.object_key })) });
+  }
+  if (path === "/api/admin/media" && request.method === "POST") {
+    if (!can(user, "create", "media")) return json({ ok: false, error: "Forbidden." }, 403);
+    const fail = await requireMutation(request, env, user); if (fail) return fail;
+    if (!env.MEDIA) return json({ ok: false, error: "R2 media binding is unavailable." }, 503);
+    const form = await request.formData().catch(() => null);
+    const file = form && form.get("file");
+    if (!file || typeof file.arrayBuffer !== "function" || !file.size) return json({ ok: false, error: "Choose a non-empty file to upload." }, 422);
+    const type = MEDIA_TYPES[file.type];
+    if (!type) return json({ ok: false, error: "Unsupported file type. Upload JPEG, PNG, WebP, GIF, AVIF, MP4, WebM or PDF." }, 415);
+    if (file.size > MEDIA_LIMITS[type.kind]) return json({ ok: false, error: "File exceeds the " + (MEDIA_LIMITS[type.kind] / 1024 / 1024) + " MB limit for this media type." }, 413);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (!mediaSignature(bytes, file.type)) return json({ ok: false, error: "The file content does not match its declared MIME type." }, 415);
+    const original = clean(file.name, 180).replace(/[\/\\]/g, "_").replace(/[^a-zA-Z0-9._ -]/g, "_").replace(/\s+/g, "-") || ("upload." + type.ext);
+    const now = new Date(), id = crypto.randomUUID();
+    const objectKey = now.getUTCFullYear() + "/" + String(now.getUTCMonth() + 1).padStart(2, "0") + "/" + id + "-" + original;
+    const dimensions = type.kind === "image" ? mediaDimensions(bytes, file.type) : { width: null, height: null };
+    try {
+      await env.MEDIA.put(objectKey, bytes, { httpMetadata: { contentType: file.type, cacheControl: "public, max-age=31536000, immutable" }, customMetadata: { originalFilename: original, mediaId: id } });
+      await env.DB.prepare("INSERT INTO media (id,object_key,original_filename,mime_type,media_kind,size_bytes,width,height,uploaded_by) VALUES (?,?,?,?,?,?,?,?,?)")
+        .bind(id, objectKey, original, file.type, type.kind, file.size, dimensions.width, dimensions.height, user.id).run();
+    } catch (_) {
+      try { await env.MEDIA.delete(objectKey); } catch (_) {}
+      return json({ ok: false, error: "The media upload could not be saved. Please try again." }, 500);
+    }
+    await audit(env, user, "upload", "media", id, "Uploaded media: " + original);
+    return json({ ok: true, item: { id, object_key: objectKey, original_filename: original, mime_type: file.type, media_kind: type.kind, size_bytes: file.size, width: dimensions.width, height: dimensions.height, uploaded_by: user.id, created_at: now.toISOString(), public_url: "/media/" + objectKey } }, 201);
+  }
+  const mediaMatch = path.match(/^\/api\/admin\/media\/([0-9a-f-]{36})$/i);
+  if (mediaMatch && request.method === "DELETE") {
+    if (!can(user, "delete", "media")) return json({ ok: false, error: "Forbidden." }, 403);
+    const fail = await requireMutation(request, env, user); if (fail) return fail;
+    if (!env.MEDIA) return json({ ok: false, error: "R2 media binding is unavailable." }, 503);
+    const item = await env.DB.prepare("SELECT id,object_key,original_filename FROM media WHERE id=?").bind(mediaMatch[1]).first();
+    if (!item) return json({ ok: false, error: "Media item not found." }, 404);
+    try { await env.MEDIA.delete(item.object_key); }
+    catch (_) { return json({ ok: false, error: "The stored media object could not be deleted." }, 502); }
+    await env.DB.prepare("DELETE FROM media WHERE id=?").bind(item.id).run();
+    await audit(env, user, "delete", "media", item.id, "Deleted media: " + item.original_filename);
+    return json({ ok: true });
+  }
+
   if (path === "/api/admin/broadcast" && request.method === "GET") {
     if(!["super_admin","administrator","media_manager"].includes(user.role))return json({ok:false,error:"Forbidden."},403);
     const row=await env.DB.prepare("SELECT enabled,broadcast_provider,youtube_video_id,live_input_uid,playback_uid,customer_subdomain,title,description,scheduled_at,updated_at FROM broadcast_settings WHERE id=1").first();
@@ -1014,6 +1120,12 @@ export default {
       const response=await serveFile(".well-known/assetlinks.json",false,env);
       const h=new Headers(response.headers);h.set("Content-Type","application/json");
       return new Response(response.body,{status:response.status,headers:h});
+    }
+    if(url.pathname.startsWith("/media/") && (request.method === "GET" || request.method === "HEAD")) {
+      let key;
+      try { key = decodeURIComponent(url.pathname.slice(7)); } catch (_) { return text("Bad media path.",400); }
+      if (!key || key.split("/").some(part => !part || part === "." || part === "..") || /[\\u0000-\\u001f]/.test(key)) return text("Bad media path.",400);
+      return serveMedia(request,env,key);
     }
     if(url.pathname.startsWith("/api/")) return api(request,env);
     if(url.pathname==="/sitemap.xml"&&request.method==="GET")return publicSitemap(env);

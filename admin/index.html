@@ -39,7 +39,7 @@
         <button class="nav-item" data-view="team" id="team-nav" hidden><span class="nav-icon">♙</span>Administrators</button>
       </nav>
       <div class="side-caption">OPERATIONS</div>\n      <a class="nav-item" href="/admin/crm.html"><span class="nav-icon">▦</span>Constituency CRM</a>\n      <a class="nav-item" href="/live.html" target="_blank" rel="noopener"><span class="nav-icon">▶</span>BABS Live ↗</a>\n      <div class="side-caption">PLATFORM</div>
-      <div class="nav-item disabled" aria-disabled="true"><span class="nav-icon">▧</span>Media library <span class="soon">Next</span></div>
+      <button class="nav-item" data-view="media" id="media-nav"><span class="nav-icon">▧</span>Media library</button>
       <div class="nav-item disabled" aria-disabled="true"><span class="nav-icon">▦</span>Galleries <span class="soon">Next</span></div>
       <div class="nav-item disabled" aria-disabled="true"><span class="nav-icon">◎</span>Profile &amp; policies <span class="soon">Next</span></div>
       <button class="nav-item" data-view="enquiries" id="enquiries-nav"><span class="nav-icon">✉</span>Enquiries</button>
@@ -67,10 +67,18 @@
             <section class="panel"><div class="panel-heading"><div><h2>Recent activity</h2><p>Latest recorded administration events</p></div></div><div id="activity-list" class="activity-list"><p class="muted">Loading activity…</p></div></section>
             <section class="panel"><div class="panel-heading"><div><h2>Publishing workflow</h2><p>Content status from the CMS database</p></div></div><div id="workflow-list" class="workflow-list"><p class="muted">Loading content status…</p></div><div class="panel-foot">Counts reflect saved CMS records only.</div></section>
           </div>
-          <section class="panel roadmap"><div class="panel-heading"><div><h2>Platform modules</h2><p>Modules are enabled as their secure storage and workflows are completed.</p></div></div><div class="module-status"><span class="status-dot live"></span><span><strong>Editorial publishing</strong><small>Articles, pages, contact enquiries and scheduling · Connected to D1</small></span><b>Available</b></div><div class="module-status"><span class="status-dot live"></span><span><strong>Profile, policy, press and navigation</strong><small>Structured editing, publication workflows and public rendering</small></span><b>Available</b></div><div class="module-status"><span class="status-dot pending"></span><span><strong>Media library and galleries</strong><small>Waiting for Cloudflare R2 to be enabled and provisioned.</small></span><b>Blocked by R2</b></div></section>
+          <section class="panel roadmap"><div class="panel-heading"><div><h2>Platform modules</h2><p>Modules are enabled as their secure storage and workflows are completed.</p></div></div><div class="module-status"><span class="status-dot live"></span><span><strong>Editorial publishing</strong><small>Articles, pages, contact enquiries and scheduling · Connected to D1</small></span><b>Available</b></div><div class="module-status"><span class="status-dot live"></span><span><strong>Profile, policy, press and navigation</strong><small>Structured editing, publication workflows and public rendering</small></span><b>Available</b></div><div class="module-status"><span class="status-dot pending"></span><span><strong>Media library and galleries</strong><small>Connected to Cloudflare R2 · secure uploads and same-origin delivery.</small></span><b>Blocked by R2</b></div></section>
         </section>
 
-        <section class="view" id="view-articles" hidden>
+        
+<section class="view" id="view-media" hidden>
+  <div class="page-heading"><div><p class="eyebrow">CLOUDFLARE R2 STORAGE</p><h1>Media library</h1><p class="muted">Upload and manage images, videos and documents for the website.</p></div></div>
+  <div class="panel media-upload-panel"><div class="media-dropzone" id="media-dropzone"><strong>Drag and drop files here</strong><span>or choose files from your device</span><button type="button" class="button primary" id="media-upload-button">＋ Upload media</button><small>Images up to 10 MB · Videos up to 50 MB · PDF documents up to 20 MB</small><input id="media-file-input" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,application/pdf" hidden></div><p class="muted" id="media-upload-status" role="status"></p></div>
+  <div class="panel-heading"><div><h2>Uploaded files</h2><p>Newest uploads appear first. Public links use this website’s own domain.</p></div><button type="button" class="button secondary" id="refresh-media">Refresh</button></div>
+  <div class="media-grid" id="media-grid"><p class="muted">Loading media library…</p></div>
+</section>
+
+<section class="view" id="view-articles" hidden>
           <div class="page-heading"><div><p class="eyebrow">EDITORIAL</p><h1>News &amp; articles</h1><p class="muted">Create, review and publish official updates.</p></div><button class="button primary" id="new-article">＋ Create article</button></div>
           <div class="toolbar"><input id="article-search" type="search" placeholder="Search headlines or summaries"><select id="article-status"><option value="">All statuses</option><option value="published">Published</option><option value="draft">Draft</option><option value="in_review">In review</option><option value="scheduled">Scheduled</option><option value="archived">Archived</option></select></div>
           <div class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>Article</th><th>Category</th><th>Status</th><th>Last updated</th><th></th></tr></thead><tbody id="article-rows"><tr><td colspan="5" class="empty-cell">Loading articles…</td></tr></tbody></table></div></div>
@@ -136,6 +144,7 @@
     </main>
   </div>
 
+  <div class="modal-backdrop" id="media-picker-modal" hidden style="z-index:30"><section class="editor-modal"><header class="modal-header"><div><p class="eyebrow">MEDIA LIBRARY</p><h2>Choose media</h2></div><button class="icon-button" id="media-picker-close" aria-label="Close media picker">×</button></header><div class="media-picker-body"><p class="muted">Choose an image as the Open Graph image or insert it into the article or page content.</p><div class="media-grid" id="media-picker-grid"></div></div></section></div>
   <div class="modal-backdrop" id="editor-modal" hidden>
     <section class="editor-modal" role="dialog" aria-modal="true" aria-labelledby="editor-title">
       <header class="modal-header"><div><p class="eyebrow" id="editor-kind">CONTENT EDITOR</p><h2 id="editor-title">Create article</h2></div><button class="icon-button" id="close-editor" aria-label="Close editor">×</button></header>
@@ -149,7 +158,7 @@
           <label class="field">SEO title<input name="seoTitle" maxlength="180" placeholder="Optional search title"></label>
           <label class="field">Meta description<input name="metaDescription" maxlength="300" placeholder="Short search description"></label>
           <label class="field">Canonical URL<input name="canonicalUrl" type="url" maxlength="500" placeholder="https://example.com/preferred-url"></label>
-          <label class="field">Open Graph image media ID<input name="ogImageMediaId" maxlength="80" placeholder="Available after media library setup"></label>
+          <label class="field">Open Graph image media ID<input name="ogImageMediaId" maxlength="80" placeholder="Select an image from the media library"><button type="button" class="button secondary" id="open-media-picker">Choose from media library</button></label>
           <label class="field">Publication status<select name="status" id="content-status"><option value="draft">Save as draft</option><option value="in_review">In review</option><option value="scheduled">Schedule publication</option><option value="published">Publish now</option><option value="archived">Archive</option></select></label>
           <label class="field" id="schedule-field" hidden>Publish date &amp; time<input type="datetime-local" name="scheduledAt"></label>
           <label class="check-field" id="navigation-field"><input type="checkbox" name="showInNavigation"> Show in website navigation</label>
