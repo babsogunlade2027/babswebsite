@@ -101,6 +101,7 @@ function can(user, action, resource) {
   const role = user.role;
   if (role === "super_admin") return true;
   if (resource === "users") return false;
+  if (resource === "drive") return role === "administrator" || role === "media_manager";
   if (resource === "enquiries") return role === "administrator";
   if (resource === "media") return role === "administrator" || role === "media_manager" || role === "editor";
   if (resource === "settings" || resource === "navigation") return role === "administrator";
@@ -562,6 +563,15 @@ async function serveMedia(request, env, key) {
   return new Response(object.body, { status: 200, headers: h });
 }
 
+
+const DRIVE_MAX_BYTES = 25 * 1024 * 1024;
+const DRIVE_TYPES = {pdf:"application/pdf",doc:"application/msword",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",xls:"application/vnd.ms-excel",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",ppt:"application/vnd.ms-powerpoint",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation",txt:"text/plain",csv:"text/csv",rtf:"application/rtf",odt:"application/vnd.oasis.opendocument.text",ods:"application/vnd.oasis.opendocument.spreadsheet",odp:"application/vnd.oasis.opendocument.presentation"};
+function driveFolderPath(value){const raw=clean(value,240).replace(/\\/g,"/").replace(/^\/+|\/+$/g,"");if(!raw)return "";const parts=raw.split("/");if(parts.some(p=>!p||p==="."||p===".."||!/^[a-zA-Z0-9 _.-]{1,60}$/.test(p)))return null;return parts.join("/");}
+function driveFileName(value){return clean(value,180).replace(/[\/\\]/g,"_").replace(/[^a-zA-Z0-9._ -]/g,"_").replace(/\s+/g,"-").slice(0,160)||"document";}
+function validDriveSignature(bytes,ext){const s=(a,n)=>String.fromCharCode(...bytes.slice(a,a+n));if(ext==="pdf")return s(0,5)==="%PDF-";if(["docx","xlsx","pptx","odt","ods","odp"].includes(ext))return bytes[0]===0x50&&bytes[1]===0x4b&&bytes[2]===0x03&&bytes[3]===0x04;if(["doc","xls","ppt"].includes(ext))return bytes.length>=8&&bytes[0]===0xd0&&bytes[1]===0xcf&&bytes[2]===0x11&&bytes[3]===0xe0;if(ext==="rtf")return s(0,5)==="{\\rtf";if(["txt","csv"].includes(ext))return !bytes.slice(0,Math.min(bytes.length,8192)).includes(0);return false;}
+async function driveDownloadResponse(env,item){if(!env.MEDIA)return text("Document storage is unavailable.",503);const object=await env.MEDIA.get(item.object_key);if(!object)return text("Document not found.",404);const h=new Headers();h.set("Content-Type",item.mime_type||"application/octet-stream");h.set("Content-Disposition","attachment; filename=\""+item.original_filename.replace(/["\\\r\n]/g,"_")+"\"; filename*=UTF-8''"+encodeURIComponent(item.original_filename));h.set("Cache-Control","private, no-store, max-age=0");h.set("X-Content-Type-Options","nosniff");h.set("Content-Security-Policy","default-src 'none'; sandbox");if(object.httpEtag)h.set("ETag",object.httpEtag);return new Response(object.body,{status:200,headers:h});}
+async function sharedDriveFile(request,env,token){if(request.method!=="GET")return text("Method not allowed.",405,{Allow:"GET"});if(!env.DB||!env.MEDIA)return text("Document sharing is unavailable.",503);const hash=await sha256(token);const item=await env.DB.prepare("SELECT f.id,f.object_key,f.original_filename,f.mime_type,s.expires_at FROM drive_shares s JOIN drive_files f ON f.id=s.file_id WHERE s.token_hash=? LIMIT 1").bind(hash).first();if(!item)return text("This sharing link is invalid or revoked.",404);if(item.expires_at&&new Date(item.expires_at).getTime()<Date.now())return text("This sharing link has expired.",410);return driveDownloadResponse(env,item);}
+
 async function api(request, env) {
   const path = new URL(request.url).pathname;
   if (path === "/api/auth") return authStart(request, env);
@@ -686,6 +696,70 @@ async function api(request, env) {
     await env.DB.prepare("DELETE FROM media WHERE id=?").bind(item.id).run();
     await audit(env, user, "delete", "media", item.id, "Deleted media: " + item.original_filename);
     return json({ ok: true });
+  }
+
+
+  if (path === "/api/admin/drive" && request.method === "GET") {
+    if (!can(user,"read","drive")) return json({ok:false,error:"Forbidden."},403);
+    const folder=driveFolderPath(new URL(request.url).searchParams.get("folder")||"");
+    if(folder===null)return json({ok:false,error:"Invalid folder path."},422);
+    const files=await env.DB.prepare("SELECT id,original_filename,mime_type,size_bytes,folder_path,uploaded_by,created_at FROM drive_files WHERE folder_path=? ORDER BY created_at DESC LIMIT 500").bind(folder).all();
+    const folders=await env.DB.prepare("SELECT folder_path FROM drive_folders ORDER BY folder_path").all();
+    return json({ok:true,items:files.results||[],folders:(folders.results||[]).map(x=>x.folder_path)});
+  }
+  if (path === "/api/admin/drive/folders" && request.method === "POST") {
+    if(!can(user,"create","drive"))return json({ok:false,error:"Forbidden."},403);
+    const fail=await requireMutation(request,env,user);if(fail)return fail;
+    const body=await request.json().catch(()=>null),folder=driveFolderPath(body&&body.folderPath);
+    if(!folder)return json({ok:false,error:"Enter a valid folder name."},422);
+    await env.DB.prepare("INSERT OR IGNORE INTO drive_folders (folder_path,created_by) VALUES (?,?)").bind(folder,user.id).run();
+    await audit(env,user,"create","drive_folder",folder,"Created document folder: "+folder);
+    return json({ok:true,folderPath:folder},201);
+  }
+  if (path === "/api/admin/drive" && request.method === "POST") {
+    if(!can(user,"create","drive"))return json({ok:false,error:"Forbidden."},403);
+    const fail=await requireMutation(request,env,user);if(fail)return fail;
+    if(!env.MEDIA)return json({ok:false,error:"R2 document storage is unavailable."},503);
+    const form=await request.formData().catch(()=>null),file=form&&form.get("file");
+    if(!file||typeof file.arrayBuffer!=="function"||!file.size)return json({ok:false,error:"Choose a non-empty document."},422);
+    if(file.size>DRIVE_MAX_BYTES)return json({ok:false,error:"Documents must be 25 MB or smaller."},413);
+    const original=driveFileName(file.name),ext=(original.split(".").pop()||"").toLowerCase(),mime=DRIVE_TYPES[ext];
+    if(!mime)return json({ok:false,error:"Unsupported document. Use PDF, Word, Excel, PowerPoint, OpenDocument, CSV, TXT or RTF."},415);
+    const folder=driveFolderPath(form.get("folderPath")||"");if(folder===null)return json({ok:false,error:"Invalid folder path."},422);
+    const bytes=new Uint8Array(await file.arrayBuffer());if(!validDriveSignature(bytes,ext))return json({ok:false,error:"The file content does not match the selected document type."},415);
+    const id=crypto.randomUUID(),objectKey="drive/private/"+new Date().getUTCFullYear()+"/"+id+"-"+original,now=new Date().toISOString();
+    try{await env.MEDIA.put(objectKey,bytes,{httpMetadata:{contentType:mime},customMetadata:{fileId:id,originalFilename:original,visibility:"private"}});
+      await env.DB.prepare("INSERT INTO drive_files (id,object_key,original_filename,mime_type,size_bytes,folder_path,uploaded_by) VALUES (?,?,?,?,?,?,?)").bind(id,objectKey,original,mime,file.size,folder,user.id).run();
+    }catch(_){try{await env.MEDIA.delete(objectKey);}catch(__){}return json({ok:false,error:"The document could not be saved. Please try again."},500);}
+    await audit(env,user,"upload","drive_file",id,"Uploaded private document: "+original);
+    return json({ok:true,item:{id,original_filename:original,mime_type:mime,size_bytes:file.size,folder_path:folder,created_at:now}},201);
+  }
+  const driveMatch=path.match(/^\/api\/admin\/drive\/([0-9a-f-]{36})(?:\/(download|share))?$/i);
+  if(driveMatch&&driveMatch[2]==="download"&&request.method==="GET"){
+    if(!can(user,"read","drive"))return json({ok:false,error:"Forbidden."},403);
+    const item=await env.DB.prepare("SELECT id,object_key,original_filename,mime_type FROM drive_files WHERE id=?").bind(driveMatch[1]).first();
+    if(!item)return json({ok:false,error:"Document not found."},404);return driveDownloadResponse(env,item);
+  }
+  if(driveMatch&&driveMatch[2]==="share"&&request.method==="POST"){
+    if(!can(user,"create","drive"))return json({ok:false,error:"Forbidden."},403);
+    const fail=await requireMutation(request,env,user);if(fail)return fail;
+    const item=await env.DB.prepare("SELECT id FROM drive_files WHERE id=?").bind(driveMatch[1]).first();if(!item)return json({ok:false,error:"Document not found."},404);
+    const body=await request.json().catch(()=>({})),days=Math.max(1,Math.min(30,Number(body&&body.days)||7)),token=randomToken(32),expires=new Date(Date.now()+days*86400000).toISOString();
+    await env.DB.prepare("INSERT INTO drive_shares (id,file_id,token_hash,expires_at,created_by) VALUES (?,?,?,?,?)").bind(crypto.randomUUID(),item.id,await sha256(token),expires,user.id).run();
+    await audit(env,user,"share","drive_file",item.id,"Created a "+days+"-day external document link.");
+    return json({ok:true,url:new URL("/drive/share/"+token,request.url).toString(),expiresAt:expires});
+  }
+  if(driveMatch&&driveMatch[2]==="share"&&request.method==="DELETE"){
+    if(!can(user,"delete","drive"))return json({ok:false,error:"Forbidden."},403);
+    const fail=await requireMutation(request,env,user);if(fail)return fail;
+    await env.DB.prepare("DELETE FROM drive_shares WHERE file_id=?").bind(driveMatch[1]).run();await audit(env,user,"revoke_share","drive_file",driveMatch[1],"Revoked external document links.");return json({ok:true});
+  }
+  if(driveMatch&&!driveMatch[2]&&request.method==="DELETE"){
+    if(!can(user,"delete","drive"))return json({ok:false,error:"Forbidden."},403);
+    const fail=await requireMutation(request,env,user);if(fail)return fail;
+    const item=await env.DB.prepare("SELECT id,object_key,original_filename FROM drive_files WHERE id=?").bind(driveMatch[1]).first();if(!item)return json({ok:false,error:"Document not found."},404);
+    try{await env.MEDIA.delete(item.object_key);}catch(_){return json({ok:false,error:"The stored document could not be deleted."},502);}
+    await env.DB.prepare("DELETE FROM drive_files WHERE id=?").bind(item.id).run();await audit(env,user,"delete","drive_file",item.id,"Deleted document: "+item.original_filename);return json({ok:true});
   }
 
   if (path === "/api/admin/broadcast" && request.method === "GET") {
@@ -1121,6 +1195,8 @@ export default {
       const h=new Headers(response.headers);h.set("Content-Type","application/json");
       return new Response(response.body,{status:response.status,headers:h});
     }
+    const shareMatch=url.pathname.match(/^\/drive\/share\/([a-f0-9]{64})$/i);
+    if(shareMatch&&request.method==="GET")return sharedDriveFile(request,env,shareMatch[1]);
     if(url.pathname.startsWith("/media/") && (request.method === "GET" || request.method === "HEAD")) {
       let key;
       try { key = decodeURIComponent(url.pathname.slice(7)); } catch (_) { return text("Bad media path.",400); }
