@@ -223,7 +223,7 @@ async function loadDrive(){
 }
 function renderDrive(){
  var node=$("drive-grid"),items=state.driveFiles||[];if(!items.length){node.innerHTML='<p class="muted">This folder is empty. Upload a document or create a folder to get started.</p>';return;}
- node.innerHTML=items.map(function(f){var ext=(f.original_filename.split(".").pop()||"FILE").toUpperCase().slice(0,5);return '<article class="media-card drive-card"><div class="media-preview"><div class="media-file-icon">'+escapeHtml(ext)+'</div></div><div class="media-card-body"><strong>'+escapeHtml(f.original_filename)+'</strong><small>'+escapeHtml(f.mime_type)+' · '+(Number(f.size_bytes)/1024/1024).toFixed(2)+' MB · '+date(f.created_at)+'</small><div class="media-actions"><a class="table-action" href="/api/admin/drive/'+encodeURIComponent(f.id)+'/download">Download</a><button class="table-action" data-drive-share="'+escapeHtml(f.id)+'">Share link</button><button class="table-action danger" data-drive-delete="'+escapeHtml(f.id)+'">Delete</button></div></div></article>';}).join("");
+ node.innerHTML=items.map(function(f){var ext=(f.original_filename.split(".").pop()||"FILE").toUpperCase().slice(0,5);return '<article class="media-card drive-card"><div class="media-preview"><div class="media-file-icon">'+escapeHtml(ext)+'</div></div><div class="media-card-body"><strong>'+escapeHtml(f.original_filename)+'</strong><small>'+escapeHtml(f.mime_type)+' · '+(Number(f.size_bytes)/1024/1024).toFixed(2)+' MB · '+date(f.created_at)+'</small><div class="media-actions"><a class="table-action" href="/api/admin/drive/'+encodeURIComponent(f.id)+'/download">Download</a><button class="table-action" data-drive-share="'+escapeHtml(f.id)+'">Share link</button><button class="table-action" data-drive-revoke="'+escapeHtml(f.id)+'">Revoke links</button><button class="table-action danger" data-drive-delete="'+escapeHtml(f.id)+'">Delete</button></div></div></article>';}).join("");
 }
 async function uploadDrive(files){
  var list=Array.from(files||[]);if(!list.length)return;$("drive-upload-status").textContent="Uploading "+list.length+" document(s)…";
@@ -236,6 +236,10 @@ async function createDriveFolder(){
 }
 async function shareDriveFile(id){
  try{var d=await api("/api/admin/drive/"+encodeURIComponent(id)+"/share",{method:"POST",body:JSON.stringify({days:7})});try{await navigator.clipboard.writeText(d.url);}catch(_){var t=document.createElement("textarea");t.value=d.url;document.body.appendChild(t);t.select();document.execCommand("copy");t.remove();}toast("7-day external share link copied.");}catch(e){toast(e.message);}
+}
+async function revokeDriveShare(id){
+ if(!window.confirm("Revoke all external sharing links for this document?"))return;
+ try{await api("/api/admin/drive/"+encodeURIComponent(id)+"/share",{method:"DELETE"});toast("External links revoked.");}catch(e){toast(e.message);}
 }
 async function deleteDriveFile(id){
  var item=(state.driveFiles||[]).find(function(x){return x.id===id;});if(!item||!window.confirm("Permanently delete "+item.original_filename+" and revoke its share links?"))return;
@@ -265,7 +269,7 @@ function bind(){
  $("drive-upload-button").addEventListener("click",function(){$("drive-file-input").click();});
  $("drive-file-input").addEventListener("change",function(){uploadDrive(this.files);});
  $("drive-new-folder").addEventListener("click",createDriveFolder);$("drive-refresh").addEventListener("click",loadDrive);
- $("drive-grid").addEventListener("click",function(e){var s=e.target.closest("[data-drive-share]"),d=e.target.closest("[data-drive-delete]");if(s)shareDriveFile(s.dataset.driveShare);if(d)deleteDriveFile(d.dataset.driveDelete);});
+ $("drive-grid").addEventListener("click",function(e){var s=e.target.closest("[data-drive-share]"),r=e.target.closest("[data-drive-revoke]"),d=e.target.closest("[data-drive-delete]");if(s)shareDriveFile(s.dataset.driveShare);if(r)revokeDriveShare(r.dataset.driveRevoke);if(d)deleteDriveFile(d.dataset.driveDelete);});
  $("drive-dropzone").addEventListener("dragover",function(e){e.preventDefault();this.classList.add("dragover");});
  $("drive-dropzone").addEventListener("dragleave",function(){this.classList.remove("dragover");});
  $("drive-dropzone").addEventListener("drop",function(e){e.preventDefault();this.classList.remove("dragover");uploadDrive(e.dataTransfer.files);});
