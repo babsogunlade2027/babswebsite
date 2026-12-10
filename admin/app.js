@@ -1,6 +1,6 @@
 (function(){
 "use strict";
-var state={user:null,csrf:"",view:"dashboard",editorType:"article",editingId:null,categories:[],articles:[],pages:[],media:[]};
+var state={user:null,csrf:"",view:"dashboard",editorType:"article",editingId:null,categories:[],articles:[],pages:[],media:[],driveFiles:[],driveFolders:[],driveFolder:""};
 var $=function(id){return document.getElementById(id);};
 var roleNames={super_admin:"Super administrator",administrator:"Administrator",editor:"Editor",author:"Contributor",media_manager:"Media manager",viewer:"Viewer"};
 function escapeHtml(value){return String(value==null?"":value).replace(/[&<>"']/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]);});}
@@ -33,6 +33,7 @@ function showApp(){
  $("new-page").hidden=!["super_admin","administrator","editor"].includes(state.user.role);
  var canManage=["super_admin","administrator","editor"].includes(state.user.role);
  $("media-nav").hidden=![ "super_admin","administrator","editor","media_manager" ].includes(state.user.role);
+ $("drive-nav").hidden=![ "super_admin","administrator","media_manager" ].includes(state.user.role);
  $("profile-nav").hidden=!canManage;$("policies-nav").hidden=!canManage;$("press-nav").hidden=!canManage;
  $("navigation-nav").hidden=!["super_admin","administrator"].includes(state.user.role);
 }
@@ -40,7 +41,7 @@ function setView(view){
  state.view=view;
  document.querySelectorAll(".view").forEach(function(node){node.hidden=node.id!=="view-"+view;});
  document.querySelectorAll(".side-nav .nav-item").forEach(function(node){node.classList.toggle("active",node.dataset.view===view);});
- var titles={dashboard:"Overview",articles:"News & articles",pages:"Website pages",team:"Administrators",enquiries:"Website enquiries",profile:"Profile sections",policies:"Policy priorities",navigation:"Navigation manager",press:"Press releases",media:"Media library"};
+ var titles={dashboard:"Overview",articles:"News & articles",pages:"Website pages",team:"Administrators",enquiries:"Website enquiries",profile:"Profile sections",policies:"Policy priorities",navigation:"Navigation manager",press:"Press releases",media:"Media library",drive:"Document drive"};
  $("top-title").textContent=titles[view]||"Administration";
  $("sidebar").classList.remove("open");$("mobile-menu").setAttribute("aria-expanded","false");
  if(view==="dashboard")loadDashboard();
@@ -53,6 +54,7 @@ function setView(view){
  if(view==="navigation")loadNavigation();
  if(view==="press")loadPress();
  if(view==="media")loadMedia();
+ if(view==="drive")loadDrive();
 }
 function statCard(label,value,foot){return '<article class="stat-card"><div class="stat-label">'+escapeHtml(label)+'</div><div class="stat-value">'+Number(value||0).toLocaleString("en-GB")+'</div><div class="stat-foot">'+escapeHtml(foot)+'</div></article>';}
 async function loadDashboard(){
@@ -213,6 +215,33 @@ function selectMediaForEditor(id,insert){
  closeMediaPicker();toast(insert?"Image inserted into content.":"Open Graph image selected.");
 }
 
+
+async function loadDrive(){
+ $("drive-grid").innerHTML='<p class="muted">Loading your document drive…</p>';
+ try{var d=await api("/api/admin/drive?folder="+encodeURIComponent(state.driveFolder||""));state.driveFiles=d.items||[];state.driveFolders=d.folders||[];var s=$("drive-folder");s.innerHTML='<option value="">My drive · All files</option>'+state.driveFolders.map(function(p){return '<option value="'+escapeHtml(p)+'">'+escapeHtml(p.replace(/\//g," / "))+'</option>';}).join("");s.value=state.driveFolder||"";renderDrive();}
+ catch(e){$("drive-grid").innerHTML='<p class="notice">'+escapeHtml(e.message)+'</p>';}
+}
+function renderDrive(){
+ var node=$("drive-grid"),items=state.driveFiles||[];if(!items.length){node.innerHTML='<p class="muted">This folder is empty. Upload a document or create a folder to get started.</p>';return;}
+ node.innerHTML=items.map(function(f){var ext=(f.original_filename.split(".").pop()||"FILE").toUpperCase().slice(0,5);return '<article class="media-card drive-card"><div class="media-preview"><div class="media-file-icon">'+escapeHtml(ext)+'</div></div><div class="media-card-body"><strong>'+escapeHtml(f.original_filename)+'</strong><small>'+escapeHtml(f.mime_type)+' · '+(Number(f.size_bytes)/1024/1024).toFixed(2)+' MB · '+date(f.created_at)+'</small><div class="media-actions"><a class="table-action" href="/api/admin/drive/'+encodeURIComponent(f.id)+'/download">Download</a><button class="table-action" data-drive-share="'+escapeHtml(f.id)+'">Share link</button><button class="table-action danger" data-drive-delete="'+escapeHtml(f.id)+'">Delete</button></div></div></article>';}).join("");
+}
+async function uploadDrive(files){
+ var list=Array.from(files||[]);if(!list.length)return;$("drive-upload-status").textContent="Uploading "+list.length+" document(s)…";
+ for(var i=0;i<list.length;i++){var form=new FormData();form.append("file",list[i]);form.append("folderPath",state.driveFolder||"");try{await api("/api/admin/drive",{method:"POST",body:form});}catch(e){toast(list[i].name+": "+e.message);}}
+ $("drive-file-input").value="";$("drive-upload-status").textContent="Upload finished.";await loadDrive();
+}
+async function createDriveFolder(){
+ var name=window.prompt("Name this folder (letters, numbers, spaces, hyphens and underscores):");if(name===null)return;var folder=(state.driveFolder?state.driveFolder+"/":"")+name.trim();
+ try{await api("/api/admin/drive/folders",{method:"POST",body:JSON.stringify({folderPath:folder})});state.driveFolder=folder;toast("Folder created.");await loadDrive();}catch(e){toast(e.message);}
+}
+async function shareDriveFile(id){
+ try{var d=await api("/api/admin/drive/"+encodeURIComponent(id)+"/share",{method:"POST",body:JSON.stringify({days:7})});try{await navigator.clipboard.writeText(d.url);}catch(_){var t=document.createElement("textarea");t.value=d.url;document.body.appendChild(t);t.select();document.execCommand("copy");t.remove();}toast("7-day external share link copied.");}catch(e){toast(e.message);}
+}
+async function deleteDriveFile(id){
+ var item=(state.driveFiles||[]).find(function(x){return x.id===id;});if(!item||!window.confirm("Permanently delete "+item.original_filename+" and revoke its share links?"))return;
+ try{await api("/api/admin/drive/"+encodeURIComponent(id),{method:"DELETE"});toast("Document deleted.");await loadDrive();}catch(e){toast(e.message);}
+}
+
 async function loadNavigation(){try{var d=await api("/api/navigation");$("navigation-form").elements.items.value=JSON.stringify(d.items||[],null,2);}catch(e){toast(e.message);}}
 async function saveProfile(event){
  event.preventDefault();var f=event.currentTarget,d=new FormData(f),content;
@@ -231,6 +260,16 @@ async function saveNavigation(event){
 function bind(){
  document.querySelectorAll("[data-view]").forEach(function(b){b.addEventListener("click",function(){setView(b.dataset.view);});});
  $("media-grid").addEventListener("click",function(e){var c=e.target.closest("[data-media-copy]"),d=e.target.closest("[data-media-delete]");if(c)copyMedia(c.dataset.mediaCopy);if(d)deleteMedia(d.dataset.mediaDelete);});
+ $("drive-nav").addEventListener("click",function(){setView("drive");});
+ $("drive-folder").addEventListener("change",function(){state.driveFolder=this.value;loadDrive();});
+ $("drive-upload-button").addEventListener("click",function(){$("drive-file-input").click();});
+ $("drive-file-input").addEventListener("change",function(){uploadDrive(this.files);});
+ $("drive-new-folder").addEventListener("click",createDriveFolder);$("drive-refresh").addEventListener("click",loadDrive);
+ $("drive-grid").addEventListener("click",function(e){var s=e.target.closest("[data-drive-share]"),d=e.target.closest("[data-drive-delete]");if(s)shareDriveFile(s.dataset.driveShare);if(d)deleteDriveFile(d.dataset.driveDelete);});
+ $("drive-dropzone").addEventListener("dragover",function(e){e.preventDefault();this.classList.add("dragover");});
+ $("drive-dropzone").addEventListener("dragleave",function(){this.classList.remove("dragover");});
+ $("drive-dropzone").addEventListener("drop",function(e){e.preventDefault();this.classList.remove("dragover");uploadDrive(e.dataTransfer.files);});
+
  $("media-upload-button").addEventListener("click",function(){$("media-file-input").click();});
  $("media-file-input").addEventListener("change",function(){uploadMedia(this.files);});
  var drop=$("media-dropzone");
