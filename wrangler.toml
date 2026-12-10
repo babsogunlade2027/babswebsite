@@ -3,7 +3,6 @@ main = "worker.js"
 compatibility_date = "2026-10-20"
 
 # Staging only. Never bind the production D1 database or R2 bucket here.
-# Replace the staging D1 placeholder before deployment.
 # OAuth credentials remain managed as Cloudflare Worker secret bindings.
 
 [[d1_databases]]
@@ -17,7 +16,7 @@ binding = "MEDIA"
 bucket_name = "babs-media-preview"
 
 [vars]
-CONTENT_BRANCH = "cms/phase-one-audit-and-foundation"
+CONTENT_BRANCH = "main"
 ADMIN_GITHUB_IDS = "351999827"
 
 [triggers]
