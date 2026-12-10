@@ -1201,6 +1201,7 @@ export default {
       let key;
       try { key = decodeURIComponent(url.pathname.slice(7)); } catch (_) { return text("Bad media path.",400); }
       if (!key || key.split("/").some(part => !part || part === "." || part === "..") || /[\\u0000-\\u001f]/.test(key)) return text("Bad media path.",400);
+      if (key.startsWith("drive/private/")) return text("Media not found.",404,{"Cache-Control":"no-store"});
       return serveMedia(request,env,key);
     }
     if(url.pathname.startsWith("/api/")) return api(request,env);
