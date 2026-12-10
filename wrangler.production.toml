@@ -10,6 +10,11 @@ database_name = "babs-cms-production"
 database_id = "ce86e7a4-c7d7-4630-8924-62e7b64aae73"
 migrations_dir = "migrations"
 
+# Production media bucket. Create this bucket in the Cloudflare dashboard
+# before deploying this configuration.
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "babs-cms-media"
 
 [vars]
 CONTENT_BRANCH = "main"
