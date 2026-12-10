@@ -40,6 +40,7 @@
       </nav>
       <div class="side-caption">OPERATIONS</div>\n      <a class="nav-item" href="/admin/crm.html"><span class="nav-icon">▦</span>Constituency CRM</a>\n      <a class="nav-item" href="/live.html" target="_blank" rel="noopener"><span class="nav-icon">▶</span>BABS Live ↗</a>\n      <div class="side-caption">PLATFORM</div>
       <button class="nav-item" data-view="media" id="media-nav"><span class="nav-icon">▧</span>Media library</button>
+       <button class="nav-item" data-view="drive" id="drive-nav"><span class="nav-icon">▰</span>Document drive</button>
       <div class="nav-item disabled" aria-disabled="true"><span class="nav-icon">▦</span>Galleries <span class="soon">Next</span></div>
       <div class="nav-item disabled" aria-disabled="true"><span class="nav-icon">◎</span>Profile &amp; policies <span class="soon">Next</span></div>
       <button class="nav-item" data-view="enquiries" id="enquiries-nav"><span class="nav-icon">✉</span>Enquiries</button>
@@ -77,6 +78,15 @@
   <div class="panel-heading"><div><h2>Uploaded files</h2><p>Newest uploads appear first. Public links use this website’s own domain.</p></div><button type="button" class="button secondary" id="refresh-media">Refresh</button></div>
   <div class="media-grid" id="media-grid"><p class="muted">Loading media library…</p></div>
 </section>
+
+<section class="view" id="view-drive" hidden>
+  <div class="page-heading"><div><p class="eyebrow">PRIVATE CLOUDFLARE R2 DRIVE</p><h1>Document drive</h1><p class="muted">Store and organise private working documents. Files are not public unless you create a time-limited sharing link.</p></div></div>
+  <div class="panel drive-toolbar"><label class="field">Current folder<select id="drive-folder"><option value="">My drive · All files</option></select></label><div class="drive-toolbar-actions"><button type="button" class="button secondary" id="drive-new-folder">＋ New folder</button><button type="button" class="button secondary" id="drive-refresh">Refresh</button></div></div>
+  <div class="panel media-upload-panel"><div class="media-dropzone" id="drive-dropzone"><strong>Drop documents here to store them privately</strong><span>or choose documents from your device</span><button type="button" class="button primary" id="drive-upload-button">＋ Upload documents</button><small>PDF, Word, Excel, PowerPoint, OpenDocument, CSV, TXT and RTF · Maximum 25 MB per file</small><input id="drive-file-input" type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.csv,.txt,.rtf" hidden></div><p class="muted" id="drive-upload-status" role="status"></p></div>
+  <div class="panel-heading"><div><h2>Files in this folder</h2><p>Private by default · External share links expire after 7 days.</p></div></div>
+  <div class="media-grid" id="drive-grid"><p class="muted">Loading your document drive…</p></div>
+</section>
+
 
 <section class="view" id="view-articles" hidden>
           <div class="page-heading"><div><p class="eyebrow">EDITORIAL</p><h1>News &amp; articles</h1><p class="muted">Create, review and publish official updates.</p></div><button class="button primary" id="new-article">＋ Create article</button></div>
