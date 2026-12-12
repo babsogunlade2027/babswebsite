@@ -383,8 +383,9 @@ async function saveArticle(request, env, user, id = null) {
   }
   const now = new Date().toISOString();
   if (id) {
-    const existing = await env.DB.prepare("SELECT id,author_id FROM articles WHERE id=?").bind(id).first();
+    const existing = await env.DB.prepare("SELECT id,author_id,slug,source_path FROM articles WHERE id=?").bind(id).first();
     if (!existing) return json({ ok: false, error: "Article not found." }, 404);
+    if (existing.source_path && slug !== existing.slug) return json({ok:false,error:"The original public URL is locked for imported articles."},409);
     if (user.role === "author" && existing.author_id !== user.id) return json({ ok: false, error: "You can only edit your own articles." }, 403);
     const publishedAt = status === "published" ? now : null;
     await env.DB.prepare(
