@@ -325,6 +325,8 @@ async function dashboardRoute(request, env, user) {
     ["scheduledArticles", "SELECT COUNT(*) AS n FROM articles WHERE status='scheduled'"],
     ["pages", "SELECT COUNT(*) AS n FROM pages"],
     ["publishedPages", "SELECT COUNT(*) AS n FROM pages WHERE status='published'"],
+    ["draftPages", "SELECT COUNT(*) AS n FROM pages WHERE status='draft'"],
+    ["scheduledPages", "SELECT COUNT(*) AS n FROM pages WHERE status='scheduled'"],
     ["media", "SELECT COUNT(*) AS n FROM media"],
     ["enquiries", "SELECT COUNT(*) AS n FROM enquiries WHERE status IN ('unread','read','in_progress')"],
     ["unreadEnquiries", "SELECT COUNT(*) AS n FROM enquiries WHERE status='unread'"]
@@ -342,7 +344,7 @@ async function listArticles(request, env) {
   const url = new URL(request.url);
   const status = url.searchParams.get("status") || "";
   const q = clean(url.searchParams.get("q"), 100);
-  let sql = "SELECT a.id,a.title,a.slug,a.excerpt,a.status,a.published_at,a.scheduled_at,a.created_at,a.updated_at,c.name AS category_name,u.display_name AS author_name FROM articles a LEFT JOIN categories c ON c.id=a.category_id LEFT JOIN admin_users u ON u.id=a.author_id WHERE 1=1";
+  let sql = "SELECT a.id,a.title,a.slug,a.excerpt,a.status,a.published_at,a.scheduled_at,a.created_at,a.updated_at,a.source_path,c.name AS category_name,u.display_name AS author_name FROM articles a LEFT JOIN categories c ON c.id=a.category_id LEFT JOIN admin_users u ON u.id=a.author_id WHERE 1=1";
   const params = [];
   if (STATES.includes(status)) { sql += " AND a.status=?"; params.push(status); }
   if (q) { sql += " AND (a.title LIKE ? OR a.excerpt LIKE ?)"; params.push("%"+q+"%","%"+q+"%"); }
@@ -356,6 +358,7 @@ async function saveArticle(request, env, user, id = null) {
   const title = clean(body.title, 180);
   const excerpt = clean(body.excerpt, 500);
   const bodyMarkdown = clean(body.bodyMarkdown, 50000);
+  const sourceHtml = typeof body.sourceHtml === "string" ? body.sourceHtml.slice(0,200000) : null;
   const seoTitle = clean(body.seoTitle,180);
   const metaDescription = clean(body.metaDescription,300);
   const canonicalUrl = clean(body.canonicalUrl,500);
@@ -366,7 +369,7 @@ async function saveArticle(request, env, user, id = null) {
   let status = STATES.includes(body.status) ? body.status : "draft";
   if (user.role === "author") status = "draft";
   if (title.length < 3 || !validSlug(slug)) return json({ ok: false, error: "Enter a valid title and URL slug." }, 422);
-  if (!bodyMarkdown) return json({ ok: false, error: "Article body is required." }, 422);
+  if ((!bodyMarkdown && !sourceHtml) || (sourceHtml !== null && !sourceHtml.trim())) return json({ ok: false, error: "Article content is required." }, 422);
   let scheduledAt=null;
   if(status==="scheduled"){
     const parsed=body.scheduledAt?new Date(body.scheduledAt):null;
@@ -385,15 +388,15 @@ async function saveArticle(request, env, user, id = null) {
     if (user.role === "author" && existing.author_id !== user.id) return json({ ok: false, error: "You can only edit your own articles." }, 403);
     const publishedAt = status === "published" ? now : null;
     await env.DB.prepare(
-      "UPDATE articles SET title=?,slug=?,excerpt=?,body_markdown=?,category_id=?,status=?,seo_title=?,meta_description=?,canonical_url=?,og_image_media_id=?,published_at=COALESCE(?,published_at),scheduled_at=?,updated_at=? WHERE id=?"
-    ).bind(title,slug,excerpt,bodyMarkdown,categoryId,status,seoTitle,metaDescription,canonicalUrl,ogImageMediaId,publishedAt,scheduledAt,now,id).run();
+      "UPDATE articles SET title=?,slug=?,excerpt=?,body_markdown=?,category_id=?,status=?,seo_title=?,meta_description=?,canonical_url=?,og_image_media_id=?,published_at=COALESCE(?,published_at),scheduled_at=?,updated_at=?,source_html=COALESCE(?,source_html) WHERE id=?"
+    ).bind(title,slug,excerpt,bodyMarkdown,categoryId,status,seoTitle,metaDescription,canonicalUrl,ogImageMediaId,publishedAt,scheduledAt,now,sourceHtml,id).run();
     await audit(env,user,"update","article",id,"Updated article: "+title);
     return json({ ok: true, id });
   }
   const newId = crypto.randomUUID();
   await env.DB.prepare(
-    "INSERT INTO articles (id,title,slug,excerpt,body_markdown,category_id,status,author_id,seo_title,meta_description,canonical_url,og_image_media_id,published_at,scheduled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
-  ).bind(newId,title,slug,excerpt,bodyMarkdown,categoryId,status,user.id,seoTitle,metaDescription,canonicalUrl,ogImageMediaId,status==="published"?now:null,scheduledAt).run();
+    "INSERT INTO articles (id,title,slug,excerpt,body_markdown,category_id,status,author_id,seo_title,meta_description,canonical_url,og_image_media_id,published_at,scheduled_at,source_html) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+  ).bind(newId,title,slug,excerpt,bodyMarkdown,categoryId,status,user.id,seoTitle,metaDescription,canonicalUrl,ogImageMediaId,status==="published"?now:null,scheduledAt,sourceHtml).run();
   await audit(env,user,"create","article",newId,"Created article: "+title);
   return json({ ok: true, id: newId }, 201);
 }
@@ -450,7 +453,7 @@ async function saveContribution(request, env, user, id = null) {
 }
 async function listPages(request, env) {
   const result = await env.DB.prepare(
-    "SELECT id,title,slug,excerpt,status,show_in_navigation,created_at,updated_at,published_at FROM pages ORDER BY updated_at DESC LIMIT 200"
+    "SELECT id,title,slug,excerpt,status,show_in_navigation,source_path,created_at,updated_at,published_at FROM pages ORDER BY updated_at DESC LIMIT 200"
   ).all();
   return json({ ok: true, items: result.results || [] });
 }
@@ -460,6 +463,7 @@ async function savePage(request, env, user, id = null) {
   const title = clean(body.title, 180);
   const excerpt = clean(body.excerpt, 500);
   const bodyMarkdown = clean(body.bodyMarkdown, 50000);
+  const sourceHtml = typeof body.sourceHtml === "string" ? body.sourceHtml.slice(0,200000) : null;
   const seoTitle = clean(body.seoTitle,180);
   const metaDescription = clean(body.metaDescription,300);
   const canonicalUrl = clean(body.canonicalUrl,500);
@@ -468,7 +472,7 @@ async function savePage(request, env, user, id = null) {
   if(ogImageMediaId && !await env.DB.prepare("SELECT id FROM media WHERE id=?").bind(ogImageMediaId).first())return json({ok:false,error:"Choose a valid media-library image."},422);
   const slug = slugify(body.slug || title);
   const status = STATES.includes(body.status) ? body.status : "draft";
-  if (title.length < 3 || !validSlug(slug) || !bodyMarkdown) return json({ ok: false, error: "Enter a valid title, slug and page content." }, 422);
+  if (title.length < 3 || !validSlug(slug) || (!bodyMarkdown && !sourceHtml) || (sourceHtml !== null && !sourceHtml.trim())) return json({ ok: false, error: "Enter a valid title, slug and page content." }, 422);
   let scheduledAt=null;
   if(status==="scheduled"){
     const parsed=body.scheduledAt?new Date(body.scheduledAt):null;
@@ -481,15 +485,15 @@ async function savePage(request, env, user, id = null) {
     const existing = await env.DB.prepare("SELECT id FROM pages WHERE id=?").bind(id).first();
     if (!existing) return json({ ok: false, error: "Page not found." }, 404);
     await env.DB.prepare(
-      "UPDATE pages SET title=?,slug=?,excerpt=?,body_markdown=?,status=?,show_in_navigation=?,seo_title=?,meta_description=?,canonical_url=?,og_image_media_id=?,published_at=CASE WHEN ?='published' THEN COALESCE(published_at,?) ELSE published_at END,scheduled_at=?,updated_at=? WHERE id=?"
-    ).bind(title,slug,excerpt,bodyMarkdown,status,nav,seoTitle,metaDescription,canonicalUrl,ogImageMediaId,status,now,scheduledAt,now,id).run();
+      "UPDATE pages SET title=?,slug=?,excerpt=?,body_markdown=?,status=?,show_in_navigation=?,seo_title=?,meta_description=?,canonical_url=?,og_image_media_id=?,published_at=CASE WHEN ?='published' THEN COALESCE(published_at,?) ELSE published_at END,scheduled_at=?,updated_at=?,source_html=COALESCE(?,source_html) WHERE id=?"
+    ).bind(title,slug,excerpt,bodyMarkdown,status,nav,seoTitle,metaDescription,canonicalUrl,ogImageMediaId,status,now,scheduledAt,now,sourceHtml,id).run();
     await audit(env,user,"update","page",id,"Updated page: "+title);
     return json({ ok: true, id });
   }
   const newId = crypto.randomUUID();
   await env.DB.prepare(
-    "INSERT INTO pages (id,title,slug,excerpt,body_markdown,status,show_in_navigation,author_id,seo_title,meta_description,canonical_url,og_image_media_id,published_at,scheduled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
-  ).bind(newId,title,slug,excerpt,bodyMarkdown,status,nav,user.id,seoTitle,metaDescription,canonicalUrl,ogImageMediaId,status==="published"?now:null,scheduledAt).run();
+    "INSERT INTO pages (id,title,slug,excerpt,body_markdown,status,show_in_navigation,author_id,seo_title,meta_description,canonical_url,og_image_media_id,published_at,scheduled_at,source_html) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+  ).bind(newId,title,slug,excerpt,bodyMarkdown,status,nav,user.id,seoTitle,metaDescription,canonicalUrl,ogImageMediaId,status==="published"?now:null,scheduledAt,sourceHtml).run();
   await audit(env,user,"create","page",newId,"Created page: "+title);
   return json({ ok: true, id: newId }, 201);
 }
@@ -1076,16 +1080,23 @@ async function publicSitemap(env) {
   if(env.DB){
     const [articles,pages]=await Promise.all([
       env.DB.prepare("SELECT slug,published_at FROM articles WHERE status='published' AND (scheduled_at IS NULL OR scheduled_at<=?)").bind(new Date().toISOString()).all(),
-      env.DB.prepare("SELECT slug,published_at FROM pages WHERE status='published'").all()
+      env.DB.prepare("SELECT slug,source_path,published_at FROM pages WHERE status='published'").all()
     ]);
     for(const a of articles.results||[])urls.push("/news/"+encodeURIComponent(a.slug)+".html");
-    for(const p of pages.results||[])urls.push("/pages/"+encodeURIComponent(p.slug)+".html");
+    for(const p of pages.results||[])urls.push(p.source_path||("/pages/"+encodeURIComponent(p.slug)+".html"));
   }
   const xml='<?xml version="1.0" encoding="UTF-8"?>'+
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+
     urls.map(path=>'<url><loc>'+base+path+'</loc></url>').join("")+
     '</urlset>';
   return new Response(xml,{status:200,headers:headers({"Content-Type":"application/xml; charset=utf-8","Cache-Control":"public, max-age=300","X-Content-Type-Options":"nosniff"})});
+}
+async function publicPageByPath(env, path) {
+  if (!env.DB) return null;
+  const row=await env.DB.prepare("SELECT status,source_html FROM pages WHERE source_path=? LIMIT 1").bind(path).first();
+  if(!row)return null;
+  if(row.status!=="published"||!row.source_html)return text("Not found",404);
+  return new Response(row.source_html,{status:200,headers:headers({"Content-Type":"text/html; charset=utf-8","Cache-Control":"public, max-age=60","Content-Security-Policy":PUBLIC_CSP,"X-Frame-Options":"DENY"})});
 }
 async function publicPageBySlug(env, slug) {
   if (!env.DB) return null;
@@ -1106,9 +1117,10 @@ function escapeHtml(value) {
 async function publicArticlePage(env, slug) {
   if (!env.DB) return text("Not found",404);
   const row = await env.DB.prepare(
-    "SELECT a.title,a.seo_title,a.meta_description,a.canonical_url,a.og_image_media_id,a.slug,a.excerpt,a.body_markdown,a.published_at,c.name AS category FROM articles a LEFT JOIN categories c ON c.id=a.category_id WHERE a.slug=? AND a.status='published' AND (a.scheduled_at IS NULL OR a.scheduled_at<=?) LIMIT 1"
+    "SELECT a.title,a.seo_title,a.meta_description,a.canonical_url,a.og_image_media_id,a.slug,a.excerpt,a.body_markdown,a.source_html,a.published_at,c.name AS category FROM articles a LEFT JOIN categories c ON c.id=a.category_id WHERE a.slug=? AND a.status='published' AND (a.scheduled_at IS NULL OR a.scheduled_at<=?) LIMIT 1"
   ).bind(slug,new Date().toISOString()).first();
   if (!row) return null;
+  if (row.source_html) return new Response(row.source_html,{status:200,headers:headers({"Content-Type":"text/html; charset=utf-8","Cache-Control":"public, max-age=60","Content-Security-Policy":PUBLIC_CSP,"X-Frame-Options":"DENY"})});
   const paragraphs = String(row.body_markdown || "").split(/\n\s*\n/).map(part => part.trim()).filter(Boolean)
     .map(part => "<p>" + escapeHtml(part).replace(/\n/g,"<br>") + "</p>").join("\n");
   const title = escapeHtml(row.title);
@@ -1206,6 +1218,8 @@ export default {
     }
     if(url.pathname.startsWith("/api/")) return api(request,env);
     if(url.pathname==="/sitemap.xml"&&request.method==="GET")return publicSitemap(env);
+    const managedPage=await publicPageByPath(env,url.pathname);
+    if(managedPage)return managedPage;
     const articlePath=url.pathname.match(/^\/news\/([a-z0-9-]+)\.html$/);
     if(articlePath){const article=await publicArticlePage(env,articlePath[1]);if(article)return article;}
     const pagePath=url.pathname.match(/^\/pages\/([a-z0-9-]+)\.html$/);
