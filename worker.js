@@ -1076,15 +1076,18 @@ async function api(request, env) {
 
 async function publicSitemap(env) {
   const base="https://babatundeogunlade.com";
-  const urls=["/","/about.html","/priorities.html","/press.html","/gallery.html","/contact.html","/manifesto.html","/privacy.html"];
+  const fallbackUrls=["/","/about.html","/priorities.html","/press.html","/gallery.html","/contact.html","/manifesto.html","/privacy.html"];
+  const urls=[];
   if(env.DB){
     const [articles,pages]=await Promise.all([
       env.DB.prepare("SELECT slug,published_at FROM articles WHERE status='published' AND (scheduled_at IS NULL OR scheduled_at<=?)").bind(new Date().toISOString()).all(),
       env.DB.prepare("SELECT slug,source_path,published_at FROM pages WHERE status='published'").all()
     ]);
+    const pageRows=pages.results||[];
+    if(pageRows.length){for(const p of pageRows)urls.push(p.source_path||("/pages/"+encodeURIComponent(p.slug)+".html"));}
+    else urls.push(...fallbackUrls);
     for(const a of articles.results||[])urls.push("/news/"+encodeURIComponent(a.slug)+".html");
-    for(const p of pages.results||[])urls.push(p.source_path||("/pages/"+encodeURIComponent(p.slug)+".html"));
-  }
+  } else urls.push(...fallbackUrls);
   const xml='<?xml version="1.0" encoding="UTF-8"?>'+
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+
     urls.map(path=>'<url><loc>'+base+path+'</loc></url>').join("")+
@@ -1117,9 +1120,10 @@ function escapeHtml(value) {
 async function publicArticlePage(env, slug) {
   if (!env.DB) return text("Not found",404);
   const row = await env.DB.prepare(
-    "SELECT a.title,a.seo_title,a.meta_description,a.canonical_url,a.og_image_media_id,a.slug,a.excerpt,a.body_markdown,a.source_html,a.published_at,c.name AS category FROM articles a LEFT JOIN categories c ON c.id=a.category_id WHERE a.slug=? AND a.status='published' AND (a.scheduled_at IS NULL OR a.scheduled_at<=?) LIMIT 1"
-  ).bind(slug,new Date().toISOString()).first();
+    "SELECT a.title,a.seo_title,a.meta_description,a.canonical_url,a.og_image_media_id,a.slug,a.excerpt,a.body_markdown,a.source_html,a.status,a.scheduled_at,a.published_at,c.name AS category FROM articles a LEFT JOIN categories c ON c.id=a.category_id WHERE a.slug=? LIMIT 1"
+  ).bind(slug).first();
   if (!row) return null;
+  if (row.status!=="published" || (row.scheduled_at && row.scheduled_at>new Date().toISOString())) return text("Not found",404);
   if (row.source_html) return new Response(row.source_html,{status:200,headers:headers({"Content-Type":"text/html; charset=utf-8","Cache-Control":"public, max-age=60","Content-Security-Policy":PUBLIC_CSP,"X-Frame-Options":"DENY"})});
   const paragraphs = String(row.body_markdown || "").split(/\n\s*\n/).map(part => part.trim()).filter(Boolean)
     .map(part => "<p>" + escapeHtml(part).replace(/\n/g,"<br>") + "</p>").join("\n");
