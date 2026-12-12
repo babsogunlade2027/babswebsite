@@ -107,7 +107,7 @@ async function loadCategories(){
 }
 function openEditor(type,item){
  state.editorType=type;state.editingId=item?item.id:null;state.editingSourcePath=item&&item.source_path?item.source_path:null;
- var form=$("content-form");form.reset();form.elements.slug.dataset.touched="";$("form-error").textContent="";
+ var form=$("content-form");form.reset();form.elements.slug.readOnly=false;form.elements.slug.dataset.touched="";$("form-error").textContent="";
  $("editor-title").textContent=(item?"Edit ":"Create ")+(type==="article"?"article":"page");
  $("editor-kind").textContent=type==="article"?"EDITORIAL CONTENT":"WEBSITE PAGE";
  $("category-field").hidden=type!=="article";$("navigation-field").hidden=type!=="page";
@@ -127,7 +127,7 @@ function openEditor(type,item){
  }
  var sourceMode=!!state.editingSourcePath;
  $("markdown-content-field").hidden=sourceMode;$("source-html-field").hidden=!sourceMode;
- form.elements.bodyMarkdown.required=!sourceMode;form.elements.sourceHtml.required=sourceMode;
+ form.elements.bodyMarkdown.required=!sourceMode;form.elements.sourceHtml.required=sourceMode;form.elements.slug.readOnly=sourceMode;
  if(sourceMode){$("editor-kind").textContent="ORIGINAL WEBSITE SOURCE";$("editor-title").textContent="Edit "+(type==="article"?"news page":"website page");}
  $("schedule-field").hidden=form.elements.status.value!=="scheduled";
  $("editor-modal").hidden=false;form.elements.title.focus();
