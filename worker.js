@@ -1082,10 +1082,10 @@ async function publicSitemap(env) {
   if(env.DB){
     const [articles,pages]=await Promise.all([
       env.DB.prepare("SELECT slug,published_at FROM articles WHERE status='published' AND (scheduled_at IS NULL OR scheduled_at<=?)").bind(new Date().toISOString()).all(),
-      env.DB.prepare("SELECT slug,source_path,published_at FROM pages WHERE status='published'").all()
+      env.DB.prepare("SELECT slug,source_path,published_at,status FROM pages").all()
     ]);
     const pageRows=pages.results||[];
-    if(pageRows.length){for(const p of pageRows)urls.push(p.source_path||("/pages/"+encodeURIComponent(p.slug)+".html"));}
+    if(pageRows.length){for(const p of pageRows){if(p.status==="published")urls.push(p.source_path||("/pages/"+encodeURIComponent(p.slug)+".html"));}}
     else urls.push(...fallbackUrls);
     for(const a of articles.results||[])urls.push("/news/"+encodeURIComponent(a.slug)+".html");
   } else urls.push(...fallbackUrls);
