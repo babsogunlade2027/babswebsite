@@ -6,7 +6,7 @@ Official public information and campaign website for Hon. Babatunde Sunday Ogunl
 - `index.html` — public homepage
 - `about.html`, `priorities.html`, `press.html`, `gallery.html`, `contact.html`, `privacy.html` — public information pages
 - `assets/css/` and `assets/js/` — styles and browser scripts
-- `images/` — supplied portraits, posters and community photographs
+- `images/unattached/` — supplied images not yet used by a page or content item
 - `admin/` — Decap CMS interface and configuration
 - `_posts/news/` and `_posts/gallery/` — editorial content collections
 - `config/site-config.json` — central site and brand configuration

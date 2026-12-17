@@ -27,7 +27,7 @@ DEPLOY BY MANUAL UPLOAD
 4. Do not upload the ZIP as a nested folder; publish the extracted website folder.
 
 IMPORTANT BEFORE PUBLIC LAUNCH
-- Replace assets/images/babs-portrait.svg with an approved portrait (update the homepage image path accordingly) with an approved portrait of Hon. Babatunde Sunday Ogunlade. The design shows a graceful fallback if the portrait is absent.
+- The unused portrait placeholder is in images/unattached/babs-portrait.svg. If adopting it, move it into the active assets folder and update the homepage image path.
 - Verify the contact email info@babatundeogunlade.com and replace it in contact/index.html and assets/js/site.js if the official address differs.
 - Review every news and press release for approval, dates, source attribution and factual accuracy.
 - Gallery tiles are deliberate placeholders; add approved photographs and captions before representing them as real event photos.
