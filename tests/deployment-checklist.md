@@ -2,8 +2,9 @@
 
 ## Public website
 - [ ] Homepage returns HTTP 200.
-- [ ] Main stylesheet loads from /assets/css/style.css.
-- [ ] JavaScript, mobile navigation, logo and campaign images load.
+- [ ] Main styles load from /assets/css/style.css and /assets/css/utilities.css without relying on third-party CSS CDNs.
+- [ ] Shared page navigation works by keyboard and touch on mobile and desktop.
+- [ ] JavaScript, campaign logo, local images and article feeds load.
 - [ ] Canonical URL uses https://babatundeogunlade.com/.
 - [ ] Public pages are indexable; admin and OAuth endpoints are not.
 - [ ] Sitemap and robots.txt are reachable.
@@ -23,4 +24,5 @@
 - [ ] Responses have appropriate content types and cache policies.
 - [ ] No credentials or private personal data are committed.
 - [ ] Test desktop and mobile layouts.
+- [ ] Confirm representative pages have no horizontal overflow at mobile widths.
 - [ ] Record deployed Worker version and commit SHA.

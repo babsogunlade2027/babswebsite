@@ -1,5 +1,90 @@
-<!doctype html><html lang="en-NG"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow"><title>Community Engagement | BABS Ogunlade</title><meta name="description" content="Share a constituency concern or register interest in volunteering for public community activities."><link rel="canonical" href="https://babatundeogunlade.com/engage.html"><style>body{margin:0;background:#f4f7fa;color:#243244;font:16px Inter,system-ui,sans-serif}header{background:#0a2540;color:white;padding:22px max(20px,calc((100% - 1000px)/2))}a{color:inherit}.wrap{max-width:1000px;margin:36px auto;padding:0 20px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}.card{background:white;border-radius:14px;padding:24px;box-shadow:0 4px 20px #0a25400b}.field{display:grid;gap:6px;margin:12px 0}.field label{font-weight:700;font-size:13px}.field input,.field textarea,.field select{padding:11px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;width:100%;box-sizing:border-box}.field textarea{min-height:95px}button{background:#008751;color:white;border:0;border-radius:8px;padding:12px 18px;font-weight:700;cursor:pointer}.muted{color:#64748b;font-size:13px}.notice{padding:10px;background:#eff6ff;border-radius:8px;margin-top:12px}</style></head><body><header><strong>BABS · COMMUNITY ENGAGEMENT</strong><p><a href="/">← Return to homepage</a></p></header><main class="wrap"><h1>Connect with the constituency desk</h1><p class="muted">Use these forms to share a community concern or register interest in supporting public community activities. Submission is voluntary.</p><section class="card" style="margin:20px 0"><h2>Upcoming public events</h2><div id="public-events" class="muted">Loading upcoming events…</div></section><div class="grid"><section class="card"><h2>Share a concern</h2><form id="contact-form"><div class="field"><label>Full name</label><input name="fullName" required maxlength="120"></div><div class="field"><label>Email (optional)</label><input name="email" type="email" maxlength="180"></div><div class="field"><label>Phone (optional)</label><input name="phone" maxlength="40"></div><div class="field"><label>Community</label><input name="community" maxlength="100"></div><div class="field"><label>Type of enquiry</label><select name="enquiryType"><option value="general">General</option><option value="community">Community issue</option><option value="education">Education</option><option value="infrastructure">Infrastructure</option><option value="public-service">Public service</option></select></div><div class="field"><label>Message</label><textarea name="message" required maxlength="2000"></textarea></div><label class="muted"><input type="checkbox" name="consentContact" required> I consent to being contacted about this enquiry.</label><p><button>Submit enquiry</button></p></form><div id="contact-result" class="notice" hidden role="status"></div></section><section class="card"><h2>Volunteer registration</h2><form id="volunteer-form"><div class="field"><label>Full name</label><input name="fullName" required maxlength="120"></div><div class="field"><label>Phone</label><input name="phone" required maxlength="40"></div><div class="field"><label>Email (optional)</label><input name="email" type="email" maxlength="180"></div><div class="field"><label>Community</label><input name="community" maxlength="100"></div><div class="field"><label>Availability (optional)</label><input name="availability" maxlength="200" placeholder="e.g. Weekends"></div><div class="field"><label>Areas of interest (optional)</label><input name="interests" maxlength="500" placeholder="e.g. event support, community outreach"></div><label class="muted"><input type="checkbox" name="consentContact" required> I consent to being contacted about this voluntary registration.</label><p><button>Register interest</button></p></form><div id="volunteer-result" class="notice" hidden role="status"></div></section></div></main><script>
-function setup(formId,endpoint,resultId){document.getElementById(formId).addEventListener('submit',async function(e){e.preventDefault();const form=e.currentTarget,button=form.querySelector('button'),result=document.getElementById(resultId),data=Object.fromEntries(new FormData(form));data.consentContact=form.elements.consentContact.checked;button.disabled=true;try{const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(data)});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||'Submission failed.');result.textContent=d.message;result.hidden=false;form.reset();}catch(err){result.textContent=err.message;result.hidden=false;}finally{button.disabled=false;}});}
-setup('contact-form','/api/public/constituency-contact','contact-result');setup('volunteer-form','/api/public/volunteer','volunteer-result');
-(async function(){const root=document.getElementById('public-events');try{const r=await fetch('/api/public/events',{cache:'no-store'});const d=await r.json();const items=d.items||[];root.replaceChildren();if(!items.length){root.textContent='There are no upcoming public events listed at the moment.';return;}items.forEach(function(item){const article=document.createElement('article');article.style.cssText='border-top:1px solid #e2e8f0;padding:12px 0';const title=document.createElement('strong');title.textContent=item.title||'Public event';const detail=document.createElement('p');detail.className='muted';detail.textContent=[new Date(item.starts_at).toLocaleString('en-NG',{timeZone:'Africa/Lagos'}),item.venue,item.community].filter(Boolean).join(' · ');article.append(title,detail);if(item.description){const p=document.createElement('p');p.textContent=item.description;article.append(p);}root.append(article);});}catch(e){root.textContent='Upcoming events could not be loaded right now.';}})();
-</script></body></html>
+<!doctype html>
+<html lang="en-NG">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="index,follow">
+  <meta name="theme-color" content="#0B1B3D">
+  <title>Community Engagement | BABS Ogunlade</title>
+  <meta name="description" content="Share a constituency concern or register interest in volunteering for public community activities.">
+  <link rel="canonical" href="https://babatundeogunlade.com/engage.html">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <link rel="stylesheet" href="/assets/css/utilities.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="topbar"><div class="wrap"><span>Ibarapa East Constituency · Eruwa, Oyo State</span><span>Community engagement</span></div></div>
+  <header class="site-header"><div class="wrap">
+    <a class="brand" href="/" aria-label="Hon. Babatunde Sunday Ogunlade – home">
+      <span class="brand-mark" aria-hidden="true">BABS</span>
+      <span class="brand-text"><strong>Hon. Babatunde Sunday Ogunlade</strong><span>Vision to Lead. Capacity to Deliver.</span></span>
+    </a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main navigation">
+      <a href="/">Home</a><a href="/about.html">About</a><a href="/priorities.html">Priorities</a>
+      <a href="/manifesto.html">Manifesto</a><a href="/press.html">Press Centre</a>
+      <a href="/gallery.html">Gallery</a><a href="/live.html">BABS Live</a>
+      <a href="/engage.html" aria-current="page">Engage</a><a href="/contact.html">Contact</a>
+    </nav>
+  </div></header>
+  <main id="main">
+    <section class="page-hero"><div class="wrap">
+      <span class="eyebrow">Listen · Connect · Take part</span>
+      <h1>Connect with the constituency desk</h1>
+      <p>Share a community concern or register interest in supporting public community activities. Participation is voluntary.</p>
+    </div></section>
+    <section class="block alt">
+      <div class="wrap">
+        <section class="card events-card" aria-labelledby="events-title">
+          <span class="kicker">Community calendar</span>
+          <h2 id="events-title">Upcoming public events</h2>
+          <div id="public-events" class="muted" aria-live="polite">Loading upcoming events…</div>
+        </section>
+        <div class="grid g2 engagement-forms">
+          <section class="card" aria-labelledby="concern-title">
+            <h2 id="concern-title">Share a concern</h2>
+            <form id="contact-form">
+              <div class="field"><label for="contact-name">Full name</label><input id="contact-name" name="fullName" required maxlength="120" autocomplete="name"></div>
+              <div class="field"><label for="contact-email">Email (optional)</label><input id="contact-email" name="email" type="email" maxlength="180" autocomplete="email"></div>
+              <div class="field"><label for="contact-phone">Phone (optional)</label><input id="contact-phone" name="phone" type="tel" maxlength="40" autocomplete="tel"></div>
+              <div class="field"><label for="contact-community">Community</label><input id="contact-community" name="community" maxlength="100" autocomplete="address-level2"></div>
+              <div class="field"><label for="enquiry-type">Type of enquiry</label><select id="enquiry-type" name="enquiryType"><option value="general">General</option><option value="community">Community issue</option><option value="education">Education</option><option value="infrastructure">Infrastructure</option><option value="public-service">Public service</option></select></div>
+              <div class="field"><label for="contact-message">Message</label><textarea id="contact-message" name="message" required maxlength="2000"></textarea></div>
+              <label class="checkbox"><input type="checkbox" name="consentContact" required><span>I consent to being contacted about this enquiry.</span></label>
+              <button type="submit">Submit enquiry</button>
+            </form>
+            <div id="contact-result" class="notice" role="status" aria-live="polite" hidden></div>
+          </section>
+          <section class="card" aria-labelledby="volunteer-title">
+            <h2 id="volunteer-title">Volunteer registration</h2>
+            <form id="volunteer-form">
+              <div class="field"><label for="volunteer-name">Full name</label><input id="volunteer-name" name="fullName" required maxlength="120" autocomplete="name"></div>
+              <div class="field"><label for="volunteer-phone">Phone</label><input id="volunteer-phone" name="phone" type="tel" required maxlength="40" autocomplete="tel"></div>
+              <div class="field"><label for="volunteer-email">Email (optional)</label><input id="volunteer-email" name="email" type="email" maxlength="180" autocomplete="email"></div>
+              <div class="field"><label for="volunteer-community">Community</label><input id="volunteer-community" name="community" maxlength="100" autocomplete="address-level2"></div>
+              <div class="field"><label for="availability">Availability (optional)</label><input id="availability" name="availability" maxlength="200" placeholder="For example, weekends"></div>
+              <div class="field"><label for="interests">Areas of interest (optional)</label><input id="interests" name="interests" maxlength="500" placeholder="For example, event support or community outreach"></div>
+              <label class="checkbox"><input type="checkbox" name="consentContact" required><span>I consent to being contacted about this voluntary registration.</span></label>
+              <button type="submit">Register interest</button>
+            </form>
+            <div id="volunteer-result" class="notice" role="status" aria-live="polite" hidden></div>
+          </section>
+        </div>
+        <p class="form-note">Your details are used only to respond to your enquiry or voluntary registration. Read our <a href="/privacy.html">privacy notice</a>.</p>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer"><div class="wrap">
+    <div class="fgrid">
+      <div><h3>Hon. Babatunde Sunday Ogunlade</h3><p>Vision to Lead. Capacity to Deliver.</p><p>Building a stronger, more united Ibarapa East.</p></div>
+      <div><h3>Explore</h3><ul><li><a href="/about.html">Biography</a></li><li><a href="/priorities.html">Proposed priorities</a></li><li><a href="/manifesto.html">Manifesto</a></li></ul></div>
+      <div><h3>Media</h3><ul><li><a href="/press.html">Press Centre</a></li><li><a href="/gallery.html">Photo gallery</a></li><li><a href="/live.html">BABS Live</a></li></ul></div>
+      <div><h3>Contact</h3><ul><li><a href="/engage.html">Community engagement</a></li><li><a href="/contact.html">Contact the media desk</a></li><li><a href="/privacy.html">Privacy notice</a></li></ul></div>
+    </div>
+    <div class="legal">© <span data-year></span> Hon. Babatunde Sunday Ogunlade. All rights reserved.</div>
+  </div></footer>
+  <script src="/assets/site.js" defer></script>
+  <script src="/assets/js/engage.js" defer></script>
+</body>
+</html>

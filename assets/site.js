@@ -18,14 +18,41 @@
     menuButton.addEventListener("click",function(){
       var open=nav.classList.toggle("is-open");
       menuButton.setAttribute("aria-expanded",open?"true":"false");
-      menuButton.textContent=open?"Close":"Menu";
+      menuButton.setAttribute("aria-label",open?"Close navigation menu":"Open navigation menu");
+      menuButton.textContent=open?"Close menu":"Menu";
     });
     nav.querySelectorAll("a").forEach(function(link){
       link.addEventListener("click",function(){
         nav.classList.remove("is-open");
         menuButton.setAttribute("aria-expanded","false");
+        menuButton.setAttribute("aria-label","Open navigation menu");
         menuButton.textContent="Menu";
       });
+    });
+    document.addEventListener("keydown",function(event){
+      if(event.key==="Escape"&&nav.classList.contains("is-open")){
+        nav.classList.remove("is-open");
+        menuButton.setAttribute("aria-expanded","false");
+        menuButton.setAttribute("aria-label","Open navigation menu");
+        menuButton.textContent="Menu";
+        menuButton.focus();
+      }
+    });
+    document.addEventListener("click",function(event){
+      if(nav.classList.contains("is-open")&&!nav.contains(event.target)&&!menuButton.contains(event.target)){
+        nav.classList.remove("is-open");
+        menuButton.setAttribute("aria-expanded","false");
+        menuButton.setAttribute("aria-label","Open navigation menu");
+        menuButton.textContent="Menu";
+      }
+    });
+    window.addEventListener("resize",function(){
+      if(window.innerWidth>1100&&nav.classList.contains("is-open")){
+        nav.classList.remove("is-open");
+        menuButton.setAttribute("aria-expanded","false");
+        menuButton.setAttribute("aria-label","Open navigation menu");
+        menuButton.textContent="Menu";
+      }
     });
   }
   var contactForm=document.querySelector('form[name="contact"][data-server]');

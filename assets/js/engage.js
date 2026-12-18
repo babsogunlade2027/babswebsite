@@ -1,0 +1,84 @@
+(function () {
+  "use strict";
+
+  function connectForm(formId, endpoint, statusId) {
+    var form = document.getElementById(formId);
+    var status = document.getElementById(statusId);
+    if (!form || !status) return;
+
+    form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      if (!form.reportValidity()) return;
+
+      var button = form.querySelector('button[type="submit"]');
+      var payload = Object.fromEntries(new FormData(form));
+      payload.consentContact = form.elements.consentContact.checked;
+      if (button) button.disabled = true;
+      status.textContent = "Submitting your information…";
+      status.className = "notice";
+
+      try {
+        var response = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify(payload)
+        });
+        var result = await response.json();
+        if (!response.ok || !result.ok) {
+          throw new Error(result.error || "Your information could not be submitted. Please try again.");
+        }
+        status.textContent = result.message || "Thank you. Your information has been received.";
+        form.reset();
+      } catch (error) {
+        status.textContent = error.message || "Your information could not be submitted. Please try again.";
+      } finally {
+        if (button) button.disabled = false;
+      }
+    });
+  }
+
+  connectForm("contact-form", "/api/public/constituency-contact", "contact-result");
+  connectForm("volunteer-form", "/api/public/volunteer", "volunteer-result");
+
+  var eventList = document.getElementById("public-events");
+  if (!eventList) return;
+
+  fetch("/api/public/events", { cache: "no-store" })
+    .then(function (response) {
+      if (!response.ok) throw new Error("Upcoming events unavailable");
+      return response.json();
+    })
+    .then(function (data) {
+      var items = Array.isArray(data.items) ? data.items : [];
+      eventList.replaceChildren();
+      if (!items.length) {
+        eventList.textContent = "There are no upcoming public events listed at the moment.";
+        return;
+      }
+
+      items.forEach(function (item) {
+        var article = document.createElement("article");
+        article.className = "event-item";
+        var title = document.createElement("strong");
+        title.textContent = item.title || "Public event";
+        var detail = document.createElement("p");
+        detail.className = "muted";
+        detail.textContent = [
+          item.starts_at && new Date(item.starts_at).toLocaleString("en-NG", { timeZone: "Africa/Lagos" }),
+          item.venue,
+          item.community
+        ].filter(Boolean).join(" · ");
+        article.append(title, detail);
+
+        if (item.description) {
+          var description = document.createElement("p");
+          description.textContent = item.description;
+          article.appendChild(description);
+        }
+        eventList.appendChild(article);
+      });
+    })
+    .catch(function () {
+      eventList.textContent = "Upcoming events could not be loaded right now.";
+    });
+})();

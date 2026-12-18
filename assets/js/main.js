@@ -99,7 +99,7 @@
 
     // Reset when resizing up to desktop width
     window.addEventListener('resize', function () {
-      if (window.innerWidth >= 1024 && isMenuOpen()) {
+      if (window.innerWidth > 1100 && isMenuOpen()) {
         setMenu(false);
       }
     });
