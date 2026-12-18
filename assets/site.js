@@ -113,32 +113,12 @@ if(gallery){gallery.innerHTML=photos.map(function(p){return '<figure class="card
 var newsList=document.getElementById("news-list");
 if(newsList){
  var search=document.getElementById("news-search"),filter=document.getElementById("news-filter"),count=document.getElementById("news-count"),results=document.getElementById("news-results"),allArticles=[];
- function el(tag,className,text){var node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;}
- function renderNews(){
-  var term=(search.value||"").trim().toLowerCase(),kind=filter.value;
-  var visible=allArticles.filter(function(item){var hay=[item.title,item.summary,item.type,item.source].concat(item.body||[]).join(" ").toLowerCase();return (kind==="all"||item.type===kind)&&(!term||hay.indexOf(term)!==-1);});
-  visible.sort(function(a,b){return (b.iso||"").localeCompare(a.iso||"");});
-  newsList.textContent="";
-  if(count)count.textContent=String(visible.length);
-  if(results)results.textContent=visible.length+" "+(visible.length===1?"story":"stories")+" found";
-  if(!visible.length){newsList.appendChild(el("p","empty","No stories match your search. Try another keyword or select All updates."));return;}
-  visible.forEach(function(item){
-   var article=el("article","news-card");article.id="story-"+item.slug;
-   var top=el("div","news-card-top");
-   top.appendChild(el("span","news-type "+(item.type==="News Report"?"news-type-report":"news-type-release"),item.type==="News Report"?"News report":"Press release"));
-   top.appendChild(el("time","news-date",item.date));article.appendChild(top);
-   article.appendChild(el("h3","news-title",item.title));
-   article.appendChild(el("p","news-summary",item.summary));
-   var read=el("a","news-read-more","Read full "+(item.type==="News Report"?"report":"release"));
-   read.href="/news/"+encodeURIComponent(item.slug)+".html";
-   read.setAttribute("aria-label","Read "+item.title);
-   article.appendChild(read);
-   newsList.appendChild(article);
-  });
-  if(location.hash){var target=document.getElementById(decodeURIComponent(location.hash.slice(1)));if(target&&target.classList.contains("news-card")){var d=target.querySelector("details");if(d)d.open=true;}}
- }
- function acceptItems(items){if(!Array.isArray(items))throw new Error("Invalid newsroom data");allArticles=items;renderNews();if(search)search.addEventListener("input",renderNews);if(filter)filter.addEventListener("change",renderNews);}
- fetch("/api/public/articles",{headers:{"Accept":"application/json"}}).then(function(response){if(!response.ok)throw new Error("CMS feed unavailable");return response.json();}).then(function(data){if(data&&Array.isArray(data.items)&&data.items.length){acceptItems(data.items);}else{return fetch("/news/articles.json",{headers:{"Accept":"application/json"}}).then(function(response){if(!response.ok)throw new Error("News archive unavailable");return response.json();}).then(acceptItems);}}).catch(function(){fetch("/news/articles.json",{headers:{"Accept":"application/json"}}).then(function(response){if(!response.ok)throw new Error("News archive unavailable");return response.json();}).then(acceptItems).catch(function(){newsList.textContent="";newsList.appendChild(el("p","empty","The newsroom is temporarily unavailable. Please try again later."));if(results)results.textContent="News archive unavailable";});});
+ function el(tag,cls,value){var n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n;}
+ function normalize(x){if(!x||!x.slug)return null;var iso=x.iso||x.published_at||"";if(!/^\d{4}-\d{2}-\d{2}/.test(iso)){var d=Date.parse(x.date||"");iso=isNaN(d)?"":new Date(d).toISOString().slice(0,10);}return Object.assign({},x,{iso:iso,type:x.type==="Press Release"||x.category==="Press Releases"?"Press Release":"News Report",summary:x.summary||x.excerpt||""});}
+ function merge(cms,legacy){var map=new Map();(legacy||[]).forEach(function(x){var n=normalize(x);if(n)map.set(n.slug,n);});(cms||[]).forEach(function(x){var n=normalize(x);if(n)map.set(n.slug,Object.assign({},map.get(n.slug)||{},n));});return Array.from(map.values()).sort(function(a,b){return (b.iso||"").localeCompare(a.iso||"");});}
+ function render(){var term=(search&&search.value||"").trim().toLowerCase(),kind=filter?filter.value:"all";var visible=allArticles.filter(function(x){return (kind==="all"||x.type===kind)&&(!term||[x.title,x.summary,x.type,x.source,x.body].join(" ").toLowerCase().includes(term));});newsList.textContent="";if(count)count.textContent=String(visible.length);if(results)results.textContent=visible.length+" "+(visible.length===1?"story":"stories")+" found";if(!visible.length){newsList.appendChild(el("p","empty","No stories match your search. Try another keyword or select All updates."));return;}visible.forEach(function(x){var card=el("article","news-card");card.id="story-"+x.slug;var top=el("div","news-card-top");top.appendChild(el("span","news-type "+(x.type==="News Report"?"news-type-report":"news-type-release"),x.type==="News Report"?"News report":"Press release"));top.appendChild(el("time","news-date",x.date||""));card.appendChild(top);card.appendChild(el("h3","news-title",x.title));card.appendChild(el("p","news-summary",x.summary));var a=el("a","news-read-more","Read full "+(x.type==="News Report"?"report":"release"));a.href="/news/"+encodeURIComponent(x.slug)+".html";a.setAttribute("aria-label","Read "+x.title);card.appendChild(a);newsList.appendChild(card);});}
+ if(search)search.addEventListener("input",render);if(filter)filter.addEventListener("change",render);
+ Promise.all([fetch("/api/public/articles",{headers:{"Accept":"application/json"}}).then(function(r){return r.ok?r.json():{items:[]};}).catch(function(){return {items:[]};}),fetch("/news/articles.json",{headers:{"Accept":"application/json"}}).then(function(r){if(!r.ok)throw new Error("archive unavailable");return r.json();})]).then(function(d){allArticles=merge(d[0]&&d[0].items||[],d[1]);render();}).catch(function(){newsList.textContent="";newsList.appendChild(el("p","empty","The newsroom is temporarily unavailable. Please try again later."));if(results)results.textContent="News archive unavailable";});
 }
 var hero=document.querySelector(".page-hero .wrap");
 if(hero&&!document.querySelector(".page-hero img")){var path=location.pathname;var chosen=path.indexOf("press")>=0?photos[2][0]:path.indexOf("priorities")>=0?photos[5][0]:path.indexOf("about")>=0?photos[0][0]:null;if(chosen){var img=document.createElement("img");img.src="/"+chosen;img.alt="BABS community engagement";img.loading="lazy";img.style.cssText="display:block;width:100%;max-height:330px;object-fit:cover;border-radius:14px;margin-top:24px";hero.appendChild(img);}}
