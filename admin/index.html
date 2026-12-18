@@ -29,7 +29,7 @@
   </section>
 
   <div class="shell" id="admin-shell" hidden>
-    <button class="button mobile-menu" id="mobile-menu" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false" hidden>☰ Menu</button><div class="mobile-backdrop" id="mobile-backdrop"></div><aside class="sidebar" id="sidebar">
+    <button class="button mobile-menu" id="mobile-menu" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false" hidden>☰</button><div class="mobile-backdrop" id="mobile-backdrop"></div><aside class="sidebar" id="sidebar">
       <a class="brand" href="/admin/"><span class="brand-mark">B</span><span><strong>BABS</strong><small>ADMINISTRATION</small></span></a>
       <div class="side-caption">WORKSPACE</div>
       <nav class="side-nav" aria-label="Administration">
@@ -140,12 +140,12 @@
           <p class="notice">File attachments become available when Cloudflare R2 is enabled and the media library is provisioned.</p>
         </section>
         <section class="view" id="view-navigation" hidden>
-          <div class="page-heading"><div><p class="eyebrow">PUBLIC WEBSITE</p><h1>Navigation manager</h1><p class="muted">Edit the primary navigation links. URLs must be site-relative or HTTPS.</p></div></div>
+          <div class="page-heading"><div><p class="eyebrow">PUBLIC WEBSITE</p><h1>Navigation manager</h1><p class="muted">Edit the public website’s main links. Changes are applied after saving.</p></div></div>
           <div class="panel editor-panel"><form id="navigation-form" class="form-grid">
-            <label class="field full">Navigation links (JSON array)<textarea name="items" rows="12" required placeholder='[{"label":"Home","url":"/","visible":true,"target":"_self"}]'></textarea></label>
+            <label class="field full">Navigation links (JSON array)<span class="field-hint">Your current site links are prefilled until a menu is saved. Each link needs a label and a site-relative or HTTPS URL. Keep at least one link.</span><textarea name="items" rows="12" required placeholder='[{"label":"Home","url":"/","visible":true,"target":"_self"}]'></textarea></label>
             <div class="modal-actions full"><button class="button primary" type="submit">Save navigation</button></div>
           </form></div>
-          <p class="notice">The saved menu is available to the CMS. Existing static navigation is not automatically replaced until the public templates are explicitly migrated to the managed menu.</p>
+          <p class="notice">The saved links appear in the main navigation on the public homepage and site pages. Footer links are managed separately.</p>
         </section>
         <section class="view" id="view-team" hidden>
           <div class="page-heading"><div><p class="eyebrow">ACCESS CONTROL</p><h1>Administrators</h1><p class="muted">Manage administrators, editors and content contributors.</p></div><button class="button primary" id="invite-user">＋ Invite team member</button></div>
