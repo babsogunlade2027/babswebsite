@@ -839,6 +839,26 @@ async function api(request, env) {
     const result=await env.DB.prepare("SELECT id,title,description,venue,community,starts_at,ends_at,status,created_at FROM crm_events ORDER BY starts_at DESC LIMIT 200").all();
     return json({ok:true,items:result.results||[]});
   }
+  const crmEventMatch=path.match(/^\/api\/crm\/events\/([0-9a-f-]{36})$/i);
+  if(crmEventMatch&&request.method==="GET"){
+    if(!["super_admin","administrator","editor","viewer"].includes(user.role))return json({ok:false,error:"Forbidden."},403);
+    const item=await env.DB.prepare("SELECT id,title,description,venue,community,starts_at,ends_at,status,created_at FROM crm_events WHERE id=?").bind(crmEventMatch[1]).first();
+    if(!item)return json({ok:false,error:"Event not found."},404);
+    return json({ok:true,item});
+  }
+  if(crmEventMatch&&request.method==="PUT"){
+    if(!["super_admin","administrator","editor"].includes(user.role))return json({ok:false,error:"Forbidden."},403);
+    const fail=await requireMutation(request,env,user);if(fail)return fail;
+    const body=await request.json().catch(()=>null),title=clean(body&&body.title,160),starts=clean(body&&body.startsAt,40),ends=clean(body&&body.endsAt,40);
+    if(!title||!starts||!Number.isFinite(Date.parse(starts)))return json({ok:false,error:"A valid event title and start date are required."},422);
+    if(ends&&(!Number.isFinite(Date.parse(ends))||Date.parse(ends)<Date.parse(starts)))return json({ok:false,error:"The event end time must be valid and not earlier than the start time."},422);
+    const status=["draft","published"].includes(body&&body.status)?body.status:"draft",now=new Date().toISOString();
+    const result=await env.DB.prepare("UPDATE crm_events SET title=?,description=?,venue=?,community=?,starts_at=?,ends_at=?,status=?,updated_at=? WHERE id=?")
+      .bind(title,clean(body&&body.description,2000),clean(body&&body.venue,200),clean(body&&body.community,100),new Date(starts).toISOString(),ends?new Date(ends).toISOString():null,status,now,crmEventMatch[1]).run();
+    if(!result.meta||!result.meta.changes)return json({ok:false,error:"Event not found."},404);
+    await audit(env,user,"update","crm_event",crmEventMatch[1],"Updated constituency event: "+title);
+    return json({ok:true});
+  }
   if(path==="/api/crm/events"&&request.method==="POST"){
     if(!["super_admin","administrator","editor"].includes(user.role))return json({ok:false,error:"Forbidden."},403);
     const fail=await requireMutation(request,env,user);if(fail)return fail;

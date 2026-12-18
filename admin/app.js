@@ -355,7 +355,10 @@ async function boot(){
  var messages={"not-authorised":"This GitHub account has not been approved for CMS access.","invitation-required":"Your account is not invited. Ask the system administrator to grant access.","inactive":"This administrator account is inactive.","cancelled":"Sign-in was cancelled.","error":"Sign-in could not be completed. Please try again."};
  if(login)showLogin(messages[login]||"Sign in to continue.");
  try{
-  var d=await api("/api/session");state.user=d.user;state.csrf=d.csrfToken;showApp();setView("dashboard");
+  var d=await api("/api/session");state.user=d.user;state.csrf=d.csrfToken;showApp();
+  var params=new URLSearchParams(location.search),requestedView=params.get("view"),allowedViews=["dashboard","articles","pages","team","enquiries","profile","policies","navigation","press","media","drive"];
+  setView(allowedViews.includes(requestedView)?requestedView:"dashboard");
+  if(requestedView==="articles"&&params.get("new")==="article"&&!$("new-article").hidden)loadCategories().then(function(){openEditor("article");});
  }catch(e){showLogin(messages[login]||"");}
 }
 document.addEventListener("DOMContentLoaded",boot);
