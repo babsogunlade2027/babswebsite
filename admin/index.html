@@ -29,7 +29,7 @@
   </section>
 
   <div class="shell" id="admin-shell" hidden>
-    <button class="button mobile-menu" id="mobile-menu" aria-controls="sidebar" aria-expanded="false" hidden>☰ Menu</button><div class="mobile-backdrop" id="mobile-backdrop"></div><aside class="sidebar" id="sidebar">
+    <button class="button mobile-menu" id="mobile-menu" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false" hidden>☰ Menu</button><div class="mobile-backdrop" id="mobile-backdrop"></div><aside class="sidebar" id="sidebar">
       <a class="brand" href="/admin/"><span class="brand-mark">B</span><span><strong>BABS</strong><small>ADMINISTRATION</small></span></a>
       <div class="side-caption">WORKSPACE</div>
       <nav class="side-nav" aria-label="Administration">
@@ -38,7 +38,10 @@
         <button class="nav-item" data-view="pages"><span class="nav-icon">▧</span>Website pages</button>
         <button class="nav-item" data-view="team" id="team-nav" hidden><span class="nav-icon">♙</span>Administrators</button>
       </nav>
-      <div class="side-caption">OPERATIONS</div>\n      <a class="nav-item" href="/admin/crm.html"><span class="nav-icon">▦</span>Constituency CRM</a>\n      <a class="nav-item" href="/live.html" target="_blank" rel="noopener"><span class="nav-icon">▶</span>BABS Live ↗</a>\n      <div class="side-caption">PLATFORM</div>
+      <div class="side-caption">OPERATIONS</div>
+      <a class="nav-item" href="/admin/crm.html"><span class="nav-icon">▦</span>Constituency CRM</a>
+      <a class="nav-item" href="/live.html" target="_blank" rel="noopener"><span class="nav-icon">▶</span>BABS Live ↗</a>
+      <div class="side-caption">PLATFORM</div>
       <button class="nav-item" data-view="media" id="media-nav"><span class="nav-icon">▧</span>Media library</button>
        <button class="nav-item" data-view="drive" id="drive-nav"><span class="nav-icon">▰</span>Document drive</button>
       <div class="nav-item disabled" aria-disabled="true"><span class="nav-icon">▦</span>Galleries <span class="soon">Next</span></div>
@@ -56,7 +59,6 @@
 
     <main class="main-area">
       <header class="topbar">
-        <button class="mobile-menu" id="mobile-menu" aria-label="Open navigation" aria-expanded="false">☰</button>
         <div><span class="top-kicker">BABS OGUNLADE 2027</span><strong id="top-title">Overview</strong></div>
         <a class="public-link" href="/" target="_blank" rel="noopener">View public website ↗</a>
       </header>
@@ -181,7 +183,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 <script src="/admin/app.js" defer></script>
-<script>{const b=document.getElementById('mobile-menu'),s=document.getElementById('admin-shell'),d=document.getElementById('mobile-backdrop');b.hidden=false;const close=()=>{s.classList.remove('mobile-nav-open');b.setAttribute('aria-expanded','false')};b.addEventListener('click',()=>{let open=s.classList.toggle('mobile-nav-open');b.setAttribute('aria-expanded',String(open))});d.addEventListener('click',close);document.getElementById('sidebar').addEventListener('click',e=>{if(e.target.closest('[data-view]'))close()});document.addEventListener('keydown',e=>{if(e.key==='Escape')close()})}
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/admin/sw.js',{scope:'/admin/'}).catch(console.error);</script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/admin/sw.js',{scope:'/admin/'}).catch(console.error);</script>
 </body>
 </html>
