@@ -1123,14 +1123,20 @@ function escapeHtml(value) {
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
   })[ch]);
 }
+function markdownToHtml(markdown) {
+  const lines=String(markdown||"").replace(/\r/g,"").split("\n"),out=[];let para=[],kind=null,items=[];
+  const flushPara=()=>{if(para.length){out.push("<p>"+para.map(escapeHtml).join("<br>")+"</p>");para=[];}};
+  const flushList=()=>{if(items.length){out.push("<"+kind+">"+items.map(x=>"<li>"+escapeHtml(x)+"</li>").join("")+"</"+kind+">");items=[];kind=null;}};
+  const inline=s=>escapeHtml(s).replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/\*(.+?)\*/g,"<em>$1</em>").replace(/`([^`]+)`/g,"<code>$1</code>");
+  for(const raw of lines){const line=raw.trim();if(!line){flushPara();flushList();continue;}const h=line.match(/^(#{1,6})\s+(.+)$/);if(h){flushPara();flushList();const n=h[1].length;out.push("<h"+n+">"+inline(h[2])+"</h"+n+">");continue;}const li=line.match(/^(?:[-*+]\s+|\d+[.)]\s+)(.+)$/);if(li){flushPara();const next=/^\d/.test(line)?"ol":"ul";if(kind&&kind!==next)flushList();kind=next;items.push(li[1]);continue;}const q=line.match(/^>\s?(.*)$/);if(q){flushPara();flushList();out.push("<blockquote><p>"+inline(q[1])+"</p></blockquote>");continue;}flushList();para.push(line);}flushPara();flushList();return out.join("\n");
+}
 async function publicArticlePage(env, slug) {
   if (!env.DB) return text("Not found",404);
   const row = await env.DB.prepare(
     "SELECT a.title,a.seo_title,a.meta_description,a.canonical_url,a.og_image_media_id,a.slug,a.excerpt,a.body_markdown,a.published_at,c.name AS category FROM articles a LEFT JOIN categories c ON c.id=a.category_id WHERE a.slug=? AND a.status='published' AND (a.scheduled_at IS NULL OR a.scheduled_at<=?) LIMIT 1"
   ).bind(slug,new Date().toISOString()).first();
   if (!row) return null;
-  const paragraphs = String(row.body_markdown || "").split(/\n\s*\n/).map(part => part.trim()).filter(Boolean)
-    .map(part => "<p>" + escapeHtml(part).replace(/\n/g,"<br>") + "</p>").join("\n");
+  const paragraphs = markdownToHtml(row.body_markdown || "");
   const title = escapeHtml(row.title);
   const seoTitle = escapeHtml(row.seo_title || row.title);
   const description = escapeHtml(row.meta_description || row.excerpt || row.title);
