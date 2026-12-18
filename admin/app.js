@@ -22,10 +22,16 @@ async function api(path,options){
  options=options||{};var headers=Object.assign({"Accept":"application/json"},options.headers||{});
  if(options.body && !(options.body instanceof FormData)){headers["Content-Type"]="application/json";}
  if(options.method&&options.method!=="GET"&&state.csrf){headers["X-CSRF-Token"]=state.csrf;}
- var response=await fetch(path,Object.assign({credentials:"same-origin",cache:"no-store"},options,{headers:headers}));
- var type=response.headers.get("content-type")||"",data=type.indexOf("application/json")>=0?await response.json():{error:await response.text()};
- if(!response.ok)throw new Error(data.error||"Request failed ("+response.status+")");
- return data;
+ var controller=new AbortController(),timeout=window.setTimeout(function(){controller.abort();},15000);
+ try{
+  var response=await fetch(path,Object.assign({credentials:"same-origin",cache:"no-store"},options,{headers:headers,signal:controller.signal}));
+  var type=response.headers.get("content-type")||"",data=type.indexOf("application/json")>=0?await response.json():{error:await response.text()};
+  if(!response.ok)throw new Error(data.error||"Request failed ("+response.status+")");
+  return data;
+ }catch(error){
+  if(controller.signal.aborted)throw new Error("Request timed out. Check your connection and try again.");
+  throw error;
+ }finally{window.clearTimeout(timeout);}
 }
 function showLogin(message){
  $("login-view").hidden=false;$("admin-shell").hidden=true;
