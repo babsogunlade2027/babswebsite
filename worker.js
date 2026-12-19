@@ -605,6 +605,28 @@ async function api(request, env) {
     }
     return json({ok:true,item:{live,provider,youtubeVideoId:live&&provider==="youtube"?row.youtube_video_id:null,playbackUid:live&&provider==="cloudflare"?row.playback_uid:null,customerSubdomain:row.customer_subdomain||"",title:row.title||"BABS Live",description:row.description||"Live updates and public programmes",scheduledAt:row.scheduled_at||null}},200,{"Cache-Control":"no-store"});
   }
+  if (path === "/api/public/event-registration" && request.method === "POST") {
+    if (!env.DB) return json({ok:false,error:"Event registration is temporarily unavailable."},503);
+    if (!originOk(request)) return json({ok:false,error:"Origin validation failed."},403);
+    if (!(request.headers.get("Content-Type")||"").toLowerCase().includes("application/json")) return json({ok:false,error:"Unsupported content type."},415);
+    const raw=await request.text();
+    if(raw.length>8000)return json({ok:false,error:"Registration details are too large."},413);
+    let body;try{body=JSON.parse(raw);}catch{return json({ok:false,error:"Invalid registration details."},400);}
+    if(!body||typeof body!=="object"||Array.isArray(body))return json({ok:false,error:"Invalid registration details."},400);
+    if(!await allowRateLimit(request,env,"event-registration",5,60*60*1000))return json({ok:false,error:"Too many registration attempts. Please try again later."},429,{"Retry-After":"3600"});
+    const eventId=clean(body.eventId,36),name=clean(body.fullName,120),phone=clean(body.phone,40),email=clean(body.email,180).toLowerCase();
+    if(!/^[0-9a-f-]{36}$/i.test(eventId)||name.length<2||phone.replace(/[^0-9]/g,"").length<7||phone.replace(/[^0-9]/g,"").length>15||!(body.consentContact===true))return json({ok:false,error:"Please provide your name, a valid phone number and consent to be contacted."},422);
+    if(email&&!/^\\S+@\\S+\\.\\S{2,}$/.test(email))return json({ok:false,error:"Please provide a valid email address or leave it blank."},422);
+    const event=await env.DB.prepare("SELECT id,title FROM crm_events WHERE id=? AND status='published' AND starts_at>=? LIMIT 1").bind(eventId,new Date().toISOString()).first();
+    if(!event)return json({ok:false,error:"This event is no longer accepting registrations."},404);
+    try{
+      await env.DB.prepare("INSERT INTO crm_event_registrations (id,event_id,full_name,email,phone,consent_contact) VALUES (?,?,?,?,?,1)").bind(crypto.randomUUID(),eventId,name,email||null,phone).run();
+    }catch(error){
+      if(/unique|constraint/i.test(String(error&&error.message||error)))return json({ok:false,error:"This phone number is already registered for this event."},409);
+      throw error;
+    }
+    return json({ok:true,message:"Your registration for "+event.title+" has been received."},201);
+  }
   if (path === "/api/public/events" && request.method === "GET") {
     if(!env.DB)return json({ok:true,items:[]});
     const result=await env.DB.prepare("SELECT id,title,description,venue,community,starts_at,ends_at FROM crm_events WHERE status='published' AND starts_at>=? ORDER BY starts_at LIMIT 20").bind(new Date().toISOString()).all();
@@ -855,6 +877,11 @@ async function api(request, env) {
     if(!result.meta||!result.meta.changes)return json({ok:false,error:"Volunteer not found."},404);
     await audit(env,user,"update","crm_volunteer",volunteerMatch[1],"Updated volunteer status.");
     return json({ok:true});
+  }
+  if(path==="/api/crm/registrations"&&request.method==="GET"){
+    if(!["super_admin","administrator"].includes(user.role))return json({ok:false,error:"Forbidden."},403);
+    const result=await env.DB.prepare("SELECT r.id,r.full_name,r.email,r.phone,r.created_at,e.id AS event_id,e.title AS event_title,e.starts_at FROM crm_event_registrations r JOIN crm_events e ON e.id=r.event_id ORDER BY r.created_at DESC LIMIT 500").all();
+    return json({ok:true,items:result.results||[]});
   }
   if(path==="/api/crm/events"&&request.method==="GET"){
     if(!["super_admin","administrator","editor","viewer"].includes(user.role))return json({ok:false,error:"Forbidden."},403);
