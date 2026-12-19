@@ -19,7 +19,7 @@ binding = "MEDIA"
 bucket_name = "babs-media-preview"
 
 [vars]
-CONTENT_BRANCH = "main"
+CONTENT_BRANCH = "staging"
 ADMIN_GITHUB_IDS = "351999827"
 
 [triggers]
