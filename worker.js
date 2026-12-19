@@ -616,7 +616,7 @@ async function api(request, env) {
     if(!await allowRateLimit(request,env,"event-registration",5,60*60*1000))return json({ok:false,error:"Too many registration attempts. Please try again later."},429,{"Retry-After":"3600"});
     const eventId=clean(body.eventId,36),name=clean(body.fullName,120),phone=clean(body.phone,40),email=clean(body.email,180).toLowerCase();
     if(!/^[0-9a-f-]{36}$/i.test(eventId)||name.length<2||phone.replace(/[^0-9]/g,"").length<7||phone.replace(/[^0-9]/g,"").length>15||!(body.consentContact===true))return json({ok:false,error:"Please provide your name, a valid phone number and consent to be contacted."},422);
-    if(email&&!/^\\S+@\\S+\\.\\S{2,}$/.test(email))return json({ok:false,error:"Please provide a valid email address or leave it blank."},422);
+    if(email&&!/^\S+@\S+\.\S{2,}$/.test(email))return json({ok:false,error:"Please provide a valid email address or leave it blank."},422);
     const event=await env.DB.prepare("SELECT id,title FROM crm_events WHERE id=? AND status='published' AND starts_at>=? LIMIT 1").bind(eventId,new Date().toISOString()).first();
     if(!event)return json({ok:false,error:"This event is no longer accepting registrations."},404);
     try{
