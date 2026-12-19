@@ -366,6 +366,8 @@ async function saveArticle(request, env, user, id = null) {
   let status = STATES.includes(body.status) ? body.status : "draft";
   if (user.role === "author") status = "draft";
   if (title.length < 3 || !validSlug(slug)) return json({ ok: false, error: "Enter a valid title and URL slug." }, 422);
+  const slugOwner=await env.DB.prepare("SELECT id FROM articles WHERE slug=?").bind(slug).first();
+  if(slugOwner && slugOwner.id!==id)return json({ok:false,error:"That URL slug is already in use. Choose a different slug."},409);
   if (!bodyMarkdown) return json({ ok: false, error: "Article body is required." }, 422);
   let scheduledAt=null;
   if(status==="scheduled"){
@@ -469,6 +471,8 @@ async function savePage(request, env, user, id = null) {
   const slug = slugify(body.slug || title);
   const status = STATES.includes(body.status) ? body.status : "draft";
   if (title.length < 3 || !validSlug(slug) || !bodyMarkdown) return json({ ok: false, error: "Enter a valid title, slug and page content." }, 422);
+  const slugOwner=await env.DB.prepare("SELECT id FROM pages WHERE slug=?").bind(slug).first();
+  if(slugOwner && slugOwner.id!==id)return json({ok:false,error:"That URL slug is already in use. Choose a different slug."},409);
   let scheduledAt=null;
   if(status==="scheduled"){
     const parsed=body.scheduledAt?new Date(body.scheduledAt):null;

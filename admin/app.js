@@ -1,6 +1,6 @@
 (function(){
 "use strict";
-var state={user:null,csrf:"",view:"dashboard",editorType:"article",editingId:null,categories:[],articles:[],pages:[],media:[],driveFiles:[],driveFolders:[],driveFolder:""};
+var state={user:null,csrf:"",view:"dashboard",editorType:"article",editingId:null,categories:[],articles:[],pages:[],media:[],driveFiles:[],driveFolders:[],driveFolder:"",saving:false};
 var defaultNavigation=[
  {label:"Home",url:"/",visible:true,target:"_self"},
  {label:"About",url:"/about.html",visible:true,target:"_self"},
@@ -159,22 +159,38 @@ function openEditor(type,item){
 async function editItem(type,id){
  try{var d=await api("/api/"+(type==="article"?"articles":"pages")+"/"+encodeURIComponent(id));openEditor(type,d.item);}catch(e){toast(e.message);}
 }
-function closeEditor(){$("editor-modal").hidden=true;}
+function closeEditor(){
+ if(state.saving)return;
+ $("editor-modal").hidden=true;
+ state.editingId=null;
+ $("form-error").textContent="";
+}
 async function submitEditor(event){
  event.preventDefault();var form=event.currentTarget,button=$("save-content"),data=new FormData(form);
  var payload={title:data.get("title"),slug:data.get("slug"),excerpt:data.get("excerpt"),bodyMarkdown:data.get("bodyMarkdown"),seoTitle:data.get("seoTitle"),metaDescription:data.get("metaDescription"),canonicalUrl:data.get("canonicalUrl"),ogImageMediaId:data.get("ogImageMediaId"),status:data.get("status")};
  if(payload.status==="scheduled"&&data.get("scheduledAt"))payload.scheduledAt=new Date(data.get("scheduledAt")).toISOString();
  if(state.editorType==="article")payload.categoryId=data.get("categoryId");
  else payload.showInNavigation=form.elements.showInNavigation.checked;
- button.disabled=true;button.textContent="Saving…";$("form-error").textContent="";
+ state.saving=true;button.disabled=true;$("cancel-editor").disabled=true;$("close-editor").disabled=true;
+ button.textContent="Saving…";$("form-error").textContent="";
  try{
   var path="/api/"+(state.editorType==="article"?"articles":"pages")+(state.editingId?"/"+encodeURIComponent(state.editingId):"");
   await api(path,{method:state.editingId?"PUT":"POST",body:JSON.stringify(payload)});
-  closeEditor();toast(state.editorType==="article"?"Article saved":"Page saved");
-  if(state.editorType==="article"){await loadArticles();await loadDashboard();}
-  else{await loadPages();await loadDashboard();}
+  var success=payload.status==="published"?(state.editorType==="article"?"Article published":"Page published"):
+   payload.status==="scheduled"?(state.editorType==="article"?"Article scheduled":"Page scheduled"):
+   (state.editorType==="article"?"Article saved":"Page saved");
+  state.saving=false;
+  button.disabled=false;$("cancel-editor").disabled=false;$("close-editor").disabled=false;
+  closeEditor();toast(success);
+  try{
+   if(state.editorType==="article"){await loadArticles();await loadDashboard();}
+   else{await loadPages();await loadDashboard();}
+  }catch(loadError){toast("Saved, but the refreshed list could not be loaded.");}
  }catch(e){$("form-error").textContent=e.message;}
- finally{button.disabled=false;updateEditorActionLabel();}
+ finally{
+  state.saving=false;button.disabled=false;$("cancel-editor").disabled=false;$("close-editor").disabled=false;
+  updateEditorActionLabel();
+ }
 }
 
 async function loadProfile(){
