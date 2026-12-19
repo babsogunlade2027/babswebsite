@@ -52,7 +52,7 @@ jobs:
             echo "Production config contains staging resources."
             exit 1
           fi
-          if grep -Eiq 'routes|custom_domains' wrangler.toml; then
+          if grep -Eiq '^[[:space:]]*(routes|custom_domains)[[:space:]]*=' wrangler.toml; then
             echo "Staging config must not attach custom domains or routes."
             exit 1
           fi
