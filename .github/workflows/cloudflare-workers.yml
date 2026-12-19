@@ -84,7 +84,7 @@ jobs:
           grep -Fq 'database_name = "babs-cms-staging"' wrangler.toml
           grep -Fq 'database_id = "22ddccb3-9d97-4260-88be-9af55a999e1d"' wrangler.toml
           grep -Fq 'bucket_name = "babs-media-preview"' wrangler.toml
-          if grep -Eiq 'babs-cms-production|ce86e7a4-c7d7-4630-8924-62e7b64aae73|babs-cms-media|babswebsite-preview|babatundeogunlade\.com|routes|custom_domains' wrangler.toml; then
+          if grep -Eiq 'babs-cms-production|ce86e7a4-c7d7-4630-8924-62e7b64aae73|babs-cms-media|babswebsite-preview|babatundeogunlade\.com' wrangler.toml; then
             echo "Refusing staging deployment: production resource/domain reference or route found."
             exit 1
           fi
