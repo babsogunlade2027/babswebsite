@@ -75,6 +75,72 @@
           description.textContent = item.description;
           article.appendChild(description);
         }
+        var registration = document.createElement("form");
+        registration.className = "event-registration";
+        registration.setAttribute("aria-label", "Register for " + (item.title || "this event"));
+        registration.style.cssText = "margin-top:14px;padding:14px;border:1px solid #dbe3ec;border-radius:10px;background:#fff;display:grid;gap:10px";
+        var registrationTitle = document.createElement("strong");
+        registrationTitle.textContent = "Register to attend";
+        registration.appendChild(registrationTitle);
+        var fullName = document.createElement("input");
+        fullName.name = "fullName"; fullName.required = true; fullName.maxLength = 120;
+        fullName.autocomplete = "name"; fullName.placeholder = "Full name"; fullName.setAttribute("aria-label","Full name");
+        var phone = document.createElement("input");
+        phone.name = "phone"; phone.type = "tel"; phone.required = true; phone.maxLength = 40;
+        phone.autocomplete = "tel"; phone.placeholder = "Phone number"; phone.setAttribute("aria-label","Phone number");
+        var email = document.createElement("input");
+        email.name = "email"; email.type = "email"; email.maxLength = 180;
+        email.autocomplete = "email"; email.placeholder = "Email (optional)"; email.setAttribute("aria-label","Email (optional)");
+        [fullName, phone, email].forEach(function (field) {
+          field.style.cssText = "width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;min-height:44px";
+          registration.appendChild(field);
+        });
+        var consentLabel = document.createElement("label");
+        consentLabel.style.cssText = "display:flex;gap:9px;align-items:flex-start;font-size:13px";
+        var consent = document.createElement("input");
+        consent.type = "checkbox"; consent.required = true; consent.name = "consentContact";
+        var consentText = document.createElement("span");
+        consentText.textContent = "I agree to be contacted about this event registration.";
+        consentLabel.append(consent, consentText);
+        registration.appendChild(consentLabel);
+        var submit = document.createElement("button");
+        submit.type = "submit"; submit.textContent = "Register";
+        submit.style.cssText = "justify-self:start;border:0;border-radius:8px;padding:11px 16px;background:#008751;color:#fff;font-weight:700;cursor:pointer";
+        registration.appendChild(submit);
+        var registrationStatus = document.createElement("p");
+        registrationStatus.className = "muted";
+        registrationStatus.setAttribute("role","status");
+        registrationStatus.setAttribute("aria-live","polite");
+        registration.appendChild(registrationStatus);
+        registration.addEventListener("submit", async function (event) {
+          event.preventDefault();
+          if (!registration.reportValidity()) return;
+          submit.disabled = true;
+          registrationStatus.textContent = "Submitting registration…";
+          try {
+            var response = await fetch("/api/public/event-registration", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Accept: "application/json" },
+              body: JSON.stringify({
+                eventId: item.id,
+                fullName: fullName.value,
+                phone: phone.value,
+                email: email.value,
+                consentContact: consent.checked
+              })
+            });
+            var result = await response.json();
+            if (!response.ok || !result.ok) throw new Error(result.error || "Registration could not be completed.");
+            registrationStatus.textContent = result.message || "Your registration has been received.";
+            registration.reset();
+            submit.textContent = "Registered";
+            submit.disabled = true;
+          } catch (error) {
+            registrationStatus.textContent = error.message || "Registration could not be completed.";
+            submit.disabled = false;
+          }
+        });
+        article.appendChild(registration);
         eventList.appendChild(article);
       });
     })
