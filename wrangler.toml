@@ -4,7 +4,7 @@ compatibility_date = "2026-10-20"
 
 # Dedicated staging Worker: babswebsite-cms-staging.
 # It has no production custom domains or routes.
-# Deployment guard checks actual route keys, not comments.
+# Deployment guard rejects production resource identifiers.
 # Staging only. Never bind the production D1 database or R2 bucket here.
 # OAuth credentials remain managed as Cloudflare Worker secret bindings.
 
