@@ -24,3 +24,23 @@ ADMIN_GITHUB_IDS = "351999827"
 
 [triggers]
 crons = ["* * * * *"]
+
+# Staging-only diagnostics. Query strings are redacted from request logs.
+[observability]
+enabled = true
+head_sampling_rate = 1
+redact_query_string = true
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = true
+persist = true
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.1
+persist = true
+
+[observability.issues]
+enabled = true
