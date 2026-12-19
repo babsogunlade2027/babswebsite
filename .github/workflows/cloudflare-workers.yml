@@ -61,6 +61,7 @@ jobs:
     name: Deploy staging Worker from staging branch
     if: github.event_name == 'push' && github.ref == 'refs/heads/staging'
     runs-on: ubuntu-latest
+    environment: staging
     permissions:
       contents: read
     steps:
