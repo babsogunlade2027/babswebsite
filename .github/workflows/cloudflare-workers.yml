@@ -86,7 +86,7 @@ jobs:
           const vm = require('node:vm');
           for (const file of ['admin/crm.html']) {
             const html = fs.readFileSync(file, 'utf8');
-            const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)]
+            const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
               .map(match => match[1]).filter(source => source.trim());
             scripts.forEach((source, index) => new vm.Script(source, { filename: file + '#script-' + (index + 1) }));
           }
