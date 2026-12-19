@@ -102,7 +102,7 @@ function can(user, action, resource) {
   if (role === "super_admin") return true;
   if (resource === "users") return false;
   if (resource === "drive") return role === "administrator" || role === "media_manager";
-  if (resource === "enquiries") return role === "administrator";
+  if (resource === "enquiries") return role === "super_admin" || role === "administrator";
   if (resource === "media") return role === "administrator" || role === "media_manager" || role === "editor";
   if (resource === "settings" || resource === "navigation") return role === "administrator";
   if (action === "read") {
