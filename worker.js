@@ -806,6 +806,24 @@ async function api(request, env) {
     await audit(env,user,"create","broadcast_input",uid,"Created a Cloudflare Stream live input. Publishing key is returned once.");
     return json({ok:true,item:{uid,rtmpsUrl:rtmps.url||"",streamKey:rtmps.streamKey,customerSubdomain:customerCode,webRTC:item.webRTC||null}},201);
   }
+  if (path === "/api/crm/summary" && request.method === "GET") {
+    if (!["super_admin","administrator"].includes(user.role)) return json({ok:false,error:"Forbidden."},403);
+    const [contacts,unreadContacts,volunteers,pendingVolunteers,events,upcomingEvents,registrations] = await Promise.all([
+      env.DB.prepare("SELECT COUNT(*) AS n FROM crm_contacts").first(),
+      env.DB.prepare("SELECT COUNT(*) AS n FROM crm_contacts WHERE status='new'").first(),
+      env.DB.prepare("SELECT COUNT(*) AS n FROM crm_volunteers").first(),
+      env.DB.prepare("SELECT COUNT(*) AS n FROM crm_volunteers WHERE status='pending'").first(),
+      env.DB.prepare("SELECT COUNT(*) AS n FROM crm_events").first(),
+      env.DB.prepare("SELECT COUNT(*) AS n FROM crm_events WHERE status='published' AND starts_at>=?").bind(new Date().toISOString()).first(),
+      env.DB.prepare("SELECT COUNT(*) AS n FROM crm_event_registrations").first()
+    ]);
+    return json({ok:true,counts:{
+      contacts:Number(contacts?.n||0),unreadContacts:Number(unreadContacts?.n||0),
+      volunteers:Number(volunteers?.n||0),pendingVolunteers:Number(pendingVolunteers?.n||0),
+      events:Number(events?.n||0),upcomingEvents:Number(upcomingEvents?.n||0),
+      registrations:Number(registrations?.n||0)
+    }});
+  }
   if (path === "/api/crm/contacts" && request.method === "GET") {
     if(!["super_admin","administrator"].includes(user.role))return json({ok:false,error:"Forbidden."},403);
     const result=await env.DB.prepare("SELECT id,full_name,email,phone,community,enquiry_type,message,status,created_at,updated_at FROM crm_contacts ORDER BY created_at DESC LIMIT 300").all();
