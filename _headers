@@ -47,3 +47,11 @@
 /.well-known/assetlinks.json
   Content-Type: application/json
   Cache-Control: public, max-age=300
+
+# Public documents and unversioned assets must revalidate; do not mark unhashed files immutable.
+/*.html
+  Cache-Control: public, max-age=0, must-revalidate
+/news/*.html
+  Cache-Control: public, max-age=0, must-revalidate
+/news/*.json
+  Cache-Control: public, max-age=300, must-revalidate
