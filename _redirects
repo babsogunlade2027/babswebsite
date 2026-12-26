@@ -1,7 +1,5 @@
-# Canonical host redirect. Apex babatundeogunlade.com is authoritative.
+# Canonical host: apex babatundeogunlade.com
 https://www.babatundeogunlade.com/* https://babatundeogunlade.com/:splat 301
-
-# Legacy static-page URLs -> clean routes
 /about.html /about 301
 /priorities.html /priorities 301
 /manifesto.html /manifesto 301
