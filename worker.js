@@ -41,6 +41,8 @@ function headers(extra = {}) {
   return {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    "X-Permitted-Cross-Domain-Policies": "none",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
     ...extra
   };
@@ -1199,10 +1201,11 @@ async function serveFile(path, isAdmin, env) {
     if (!upstream.ok) return text("Website source temporarily unavailable.",502,{ "Cache-Control":"no-store" });
     const extra = {
       "Content-Type": candidate === "admin/manifest.json" ? "application/manifest+json" : mime(candidate),
-      "Cache-Control": isAdmin ? "no-store" : (candidate.endsWith(".html") ? "public, max-age=0, must-revalidate" : "public, max-age=300")
+      "Cache-Control": isAdmin ? "no-store" : (candidate.endsWith(".html") ? "public, max-age=0, must-revalidate" : (/\\.[a-f0-9]{8,}\\./i.test(candidate) ? "public, max-age=31536000, immutable" : (candidate.startsWith("assets/") ? "public, max-age=3600, must-revalidate" : "public, max-age=300")))
     };
     if (isAdmin) {
       extra["X-Robots-Tag"]="noindex, nofollow";
+      extra["X-Frame-Options"]="SAMEORIGIN";
       extra["Content-Security-Policy"]=ADMIN_CSP;
       extra["Cross-Origin-Opener-Policy"]="same-origin";
     } else {
