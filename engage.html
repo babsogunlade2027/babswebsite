@@ -49,7 +49,7 @@
         <section class="card events-card" aria-labelledby="events-title">
           <span class="kicker">Community calendar</span>
           <h2 id="events-title">Upcoming public events</h2>
-          <div id="public-events" class="muted" aria-live="polite">Loading upcoming events…</div>
+          <div id="public-events" role="status" aria-live="polite" class="muted" aria-live="polite">Loading upcoming events…</div>
         </section>
         <div class="grid g2 engagement-forms">
           <section class="card" aria-labelledby="concern-title">
@@ -65,7 +65,7 @@
               <label class="checkbox"><input type="checkbox" name="consentContact" required><span>I consent to being contacted about this enquiry.</span></label>
               <button type="submit">Submit enquiry</button>
             </form>
-            <div id="contact-result" class="notice" role="status" aria-live="polite" hidden></div>
+            <div id="contact-result" role="status" aria-live="polite" aria-atomic="true" class="notice" role="status" aria-live="polite" hidden></div>
           </section>
           <section class="card" aria-labelledby="volunteer-title">
             <h2 id="volunteer-title">Volunteer registration</h2>
@@ -80,7 +80,7 @@
               <label class="checkbox"><input type="checkbox" name="consentContact" required><span>I consent to being contacted about this voluntary registration.</span></label>
               <button type="submit">Register interest</button>
             </form>
-            <div id="volunteer-result" class="notice" role="status" aria-live="polite" hidden></div>
+            <div id="volunteer-result" role="status" aria-live="polite" aria-atomic="true" class="notice" role="status" aria-live="polite" hidden></div>
           </section>
         </div>
         <p class="form-note">We aim to respond within 3–5 working days. Your details are used only to respond to your enquiry or voluntary registration. Read our <a href="/privacy">privacy notice</a>.</p>
