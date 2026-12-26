@@ -14,7 +14,7 @@
   var CONFIG = {
     SCROLL_HEADER_OFFSET: 20,
     BACK_TO_TOP_THRESHOLD: 500,
-    CONTACT_EMAIL: 'babstunde2008@gmail.com'
+    CONTACT_EMAIL: 'media@babatundeogunlade.com'
   };
 
   /* ----------------------------------------------------------------------

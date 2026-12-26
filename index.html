@@ -42,8 +42,9 @@
   </script>
   <link rel="stylesheet" href="assets/css/style.css">
   <link rel="stylesheet" href="assets/css/utilities.css">
+  <link rel="stylesheet" href="assets/css/homepage-polish.css">
 </head>
-<body class="font-sans bg-white text-[#1F2421] antialiased">
+<body class="homepage font-sans bg-white text-[#1F2421] antialiased">
   <a href="#main" class="skip-link">Skip to main content</a>
 
   <header id="site-header" class="glass-header fixed top-0 inset-x-0 z-50 transition-all duration-300">
@@ -56,7 +57,7 @@
             <span class="block text-[10px] font-semibold uppercase tracking-[0.18em] text-[#0b5d34]">Ibarapa East</span>
           </span>
         </a>
-        <nav class="hidden lg:flex items-center gap-4 xl:gap-6" aria-label="Primary navigation">
+        <nav class="primary-navigation hidden lg:flex items-center gap-3 xl:gap-4" aria-label="Primary navigation">
           <a href="/" class="nav-link text-sm font-semibold text-[#1F2421]" aria-current="page">Home</a>
           <a href="/about" class="nav-link text-sm font-semibold text-[#1F2421]">About</a>
           <a href="/priorities" class="nav-link text-sm font-semibold text-[#1F2421]">Priorities</a>
@@ -96,7 +97,7 @@
       <div class="hero-glow hero-glow-2" aria-hidden="true"></div>
       <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20 lg:py-24">
         <div class="grid gap-12 lg:grid-cols-12 lg:gap-12 items-center">
-          <div class="lg:col-span-7 reveal">
+          <div class="hero-copy lg:col-span-7 reveal">
             <div class="flex flex-wrap gap-2 mb-6">
               <span class="badge">APC House of Assembly Candidate</span>
               <span class="badge">Ibarapa East · Oyo State</span>
@@ -115,7 +116,7 @@
             <p class="mt-6 text-sm text-white/65">Ibarapa East State Constituency · Eruwa and Lanlate</p>
           </div>
           <div class="lg:col-span-5 reveal">
-            <figure class="relative max-w-md mx-auto overflow-hidden rounded-3xl border border-white/20 bg-white/10 shadow-2xl">
+            <figure class="hero-portrait relative max-w-md mx-auto overflow-hidden rounded-3xl border border-white/20 bg-white/10 shadow-2xl">
               <picture style="display:block"><source type="image/webp" sizes="(max-width: 720px) 100vw, 720px" srcset="https://res.cloudinary.com/uqwotqyo/image/upload/c_scale,w_480/f_webp/q_auto/v1798312237/babs-website/responsive/babs-portrait-white-seated.webp 480w, https://res.cloudinary.com/uqwotqyo/image/upload/c_scale,w_960/f_webp/q_auto/v1798312237/babs-website/responsive/babs-portrait-white-seated.webp 960w, https://res.cloudinary.com/uqwotqyo/image/upload/c_scale,w_1440/f_webp/q_auto/v1798312237/babs-website/responsive/babs-portrait-white-seated.webp 1440w"><img decoding="async" src="/babatunde-ogunlade-portrait-white-attire-seated.jpg" alt="Hon. Babatunde Sunday Ogunlade" width="1440" height="1800" fetchpriority="high" loading="eager" class="block w-full aspect-[4/5] object-cover object-center"></picture>
               <figcaption class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#07152f] via-[#07152f]/85 to-transparent px-6 pt-16 pb-5 text-white">
                 <span class="block text-lg font-extrabold">Hon. Babatunde Sunday Ogunlade</span>
@@ -124,7 +125,7 @@
             </figure>
           </div>
         </div>
-        <div class="mt-14 border-t border-white/15 pt-7">
+        <div class="focus-strip mt-14 border-t border-white/15 pt-7">
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4" aria-label="FOCUS policy framework">
             <div class="stat-card"><span class="stat-label">F</span><span class="stat-value block">Farming</span></div>
             <div class="stat-card"><span class="stat-label">O</span><span class="stat-value block">Opportunity</span></div>
@@ -140,7 +141,7 @@
     <section id="babs-live-home" class="bg-[#07152f] text-white py-12 md:py-16">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-2 gap-8 items-center">
         <div><p class="text-xs font-bold tracking-[.22em] text-[#d4af37] uppercase">Official broadcast channel</p><h2 class="text-3xl md:text-4xl font-extrabold mt-3">BABS <span class="text-[#d4af37]">LIVE</span></h2><p id="home-broadcast-description" class="mt-4 text-white/75 leading-relaxed">Public programmes, community conversations and official updates.</p><div class="flex flex-wrap gap-3 mt-6"><a href="/live" class="inline-flex rounded-lg bg-[#008751] px-6 py-3 font-bold text-white hover:bg-green-700">Watch BABS Live ↗</a><a href="/engage" class="inline-flex rounded-lg border border-white/40 px-6 py-3 font-bold text-white hover:bg-white/10">Community engagement</a></div></div>
-        <div class="rounded-xl bg-[#102c49] p-3"><div id="home-broadcast-player" class="aspect-video flex items-center justify-center text-center rounded-lg overflow-hidden"><div class="p-6"><span id="home-broadcast-state" class="inline-block rounded-full bg-white/10 px-3 py-1 text-xs font-bold tracking-wide">CHECKING LIVE STATUS</span><p id="home-broadcast-message" class="mt-4 text-white/75">Visit the BABS Live page for broadcast availability.</p></div></div></div>
+        <div class="broadcast-frame rounded-xl bg-[#102c49] p-3"><div id="home-broadcast-player" class="aspect-video flex items-center justify-center text-center rounded-lg overflow-hidden"><div class="p-6"><span id="home-broadcast-state" class="inline-block rounded-full bg-white/10 px-3 py-1 text-xs font-bold tracking-wide">CHECKING LIVE STATUS</span><p id="home-broadcast-message" class="mt-4 text-white/75">Visit the BABS Live page for broadcast availability.</p></div></div></div>
       </div>
     </section>
 
@@ -184,7 +185,7 @@
           <h2 class="section-title">Five priorities. One constituency-wide purpose.</h2>
           <p class="mt-5 text-lg text-[#1F2421]/75 leading-relaxed">The proposed agenda focuses on the foundations of a stronger local economy and more responsive public services. Each priority is intended to guide legislative advocacy, constituency engagement and scrutiny of public decisions.</p>
         </div>
-        <div class="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div class="priority-grid mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           <article class="pillar card-hover reveal">
             <span class="pillar-number">F</span><span class="pillar-goal">Priority 01</span>
             <h3 class="card-title">Farming &amp; Food Security</h3>
@@ -242,7 +243,7 @@
           </div>
           <a href="/press" class="font-extrabold text-[#0b5d34] hover:text-[#0B1B3D]">Visit the Press Centre <span aria-hidden="true">→</span></a>
         </div>
-        <div id="latest-news" data-news-feed class="mt-10 grid gap-5 md:grid-cols-3" aria-live="polite" aria-busy="true">
+        <div id="latest-news" data-news-feed class="latest-news-grid mt-10 grid gap-5 md:grid-cols-3" aria-live="polite" aria-busy="true">
           <article class="news-card p-6"><p class="news-meta">Campaign updates</p><h3 class="mt-3 text-lg font-extrabold text-[#0B1B3D]">Loading latest updates</h3><p class="mt-2 text-sm text-slate-600">The latest published items will appear here.</p></article>
           <article class="news-card p-6 hidden md:block" aria-hidden="true"></article>
           <article class="news-card p-6 hidden md:block" aria-hidden="true"></article>
@@ -254,10 +255,10 @@
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <p class="section-eyebrow eyebrow-left">Event video archive</p>
         <h2 class="section-title">Past &amp; Present Events</h2>
-        <div class="event-player">
+        <div class="event-media-frame event-player">
           <iframe id="event-player" title="Event video" loading="lazy" allowfullscreen="true" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share" src="https://www.youtube-nocookie.com/embed/uqdeNfBq1Qc"></iframe>
         </div>
-        <div id="event-tabs" class="event-tabs" role="group" aria-label="Choose an event video">
+        <div id="event-tabs" class="event-tabs event-switcher" role="group" aria-label="Choose an event video">
           <button type="button" data-youtube="uqdeNfBq1Qc" data-event="https://www.youtube.com/shorts/uqdeNfBq1Qc" aria-pressed="true">YouTube Short</button>
           <button type="button" data-event="https://www.facebook.com/share/v/1MPEPwYVEa/" aria-pressed="false">Event 1</button>
           <button type="button" data-event="https://www.facebook.com/share/v/1ALPX6aNHX/" aria-pressed="false">Event 2</button>
@@ -275,10 +276,10 @@
           <div><p class="section-eyebrow eyebrow-left">In the community</p><h2 class="section-title">Engagement across Ibarapa East</h2><p class="mt-4 max-w-2xl text-[#1F2421]/70">A selection of photographs from community, stakeholder and campaign engagements.</p></div>
           <a href="/gallery" class="font-extrabold text-[#0b5d34]">Explore the gallery <span aria-hidden="true">→</span></a>
         </div>
-        <div class="mt-10 grid gap-5 md:grid-cols-3">
-          <figure class="overflow-hidden rounded-2xl border border-slate-200 shadow-sm reveal"><picture style="display:block"><source type="image/webp" sizes="(max-width: 720px) 100vw, 720px" srcset="https://res.cloudinary.com/uqwotqyo/image/upload/c_scale,w_360/f_webp/q_auto/v1798312246/babs-website/responsive/addressing-supporters-microphone.webp 360w, https://res.cloudinary.com/uqwotqyo/image/upload/c_scale,w_720/f_webp/q_auto/v1798312246/babs-website/responsive/addressing-supporters-microphone.webp 720w"><img decoding="async" src="/babatunde-ogunlade-addressing-supporters-microphone.jpg" alt="Babatunde Ogunlade addressing supporters" loading="lazy" width="748" height="1047" class="block w-full aspect-[4/3] object-cover"></picture><figcaption class="px-4 py-3 text-sm font-semibold text-[#0B1B3D]">Addressing supporters</figcaption></figure>
-          <figure class="overflow-hidden rounded-2xl border border-slate-200 shadow-sm reveal"><picture style="display:block"><source type="image/webp" sizes="(max-width: 720px) 100vw, 720px" srcset="https://res.cloudinary.com/uqwotqyo/image/upload/c_scale,w_480/f_webp/q_auto/v1798312264/babs-website/responsive/community-group-photo.webp 480w, https://res.cloudinary.com/uqwotqyo/image/upload/c_scale,w_960/f_webp/q_auto/v1798312264/babs-website/responsive/community-group-photo.webp 960w, https://res.cloudinary.com/uqwotqyo/image/upload/c_scale,w_1440/f_webp/q_auto/v1798312264/babs-website/responsive/community-group-photo.webp 1440w"><img decoding="async" src="/babatunde-ogunlade-community-group-photo.jpg" alt="Babatunde Ogunlade with community members" loading="lazy" width="2048" height="1365" class="block w-full aspect-[4/3] object-cover"></picture><figcaption class="px-4 py-3 text-sm font-semibold text-[#0B1B3D]">Community engagement</figcaption></figure>
-          <figure class="overflow-hidden rounded-2xl border border-slate-200 shadow-sm reveal"><picture style="display:block"><source type="image/webp" sizes="(max-width: 720px) 100vw, 720px" srcset="https://res.cloudinary.com/uqwotqyo/image/upload/c_scale,w_360/f_webp/q_auto/v1798312268/babs-website/responsive/ibarapa-east-apc-secretariat-event.webp 360w, https://res.cloudinary.com/uqwotqyo/image/upload/c_scale,w_720/f_webp/q_auto/v1798312268/babs-website/responsive/ibarapa-east-apc-secretariat-event.webp 720w, https://res.cloudinary.com/uqwotqyo/image/upload/c_scale,w_1080/f_webp/q_auto/v1798312268/babs-website/responsive/ibarapa-east-apc-secretariat-event.webp 1080w"><img decoding="async" src="/babatunde-ogunlade-ibarapa-east-apc-secretariat-event.jpg" alt="Ibarapa East APC secretariat event" loading="lazy" width="1152" height="2048" class="block w-full aspect-[4/3] object-cover"></picture><figcaption class="px-4 py-3 text-sm font-semibold text-[#0B1B3D]">Stakeholder engagement</figcaption></figure>
+        <div class="engagement-grid mt-10 grid gap-5 md:grid-cols-3">
+          <figure class="overflow-hidden rounded-2xl border border-slate-200 shadow-sm reveal"><picture style="display:block"><source type="image/webp" sizes="(max-width: 720px) 100vw, 720px" srcset="https://res.cloudinary.com/uqwotqyo/image/upload/c_scale,w_360/f_webp/q_auto/v1798312246/babs-website/responsive/addressing-supporters-microphone.webp 360w, https://res.cloudinary.com/uqwotqyo/image/upload/c_scale,w_720/f_webp/q_auto/v1798312246/babs-website/responsive/addressing-supporters-microphone.webp 720w"><img decoding="async" src="/babatunde-ogunlade-addressing-supporters-microphone.jpg" alt="Babatunde Ogunlade addressing supporters" loading="lazy" width="748" height="1047" class="engagement-photo block w-full aspect-[4/3] object-cover"></picture><figcaption class="px-4 py-3 text-sm font-semibold text-[#0B1B3D]">Addressing supporters</figcaption></figure>
+          <figure class="overflow-hidden rounded-2xl border border-slate-200 shadow-sm reveal"><picture style="display:block"><source type="image/webp" sizes="(max-width: 720px) 100vw, 720px" srcset="https://res.cloudinary.com/uqwotqyo/image/upload/c_scale,w_480/f_webp/q_auto/v1798312264/babs-website/responsive/community-group-photo.webp 480w, https://res.cloudinary.com/uqwotqyo/image/upload/c_scale,w_960/f_webp/q_auto/v1798312264/babs-website/responsive/community-group-photo.webp 960w, https://res.cloudinary.com/uqwotqyo/image/upload/c_scale,w_1440/f_webp/q_auto/v1798312264/babs-website/responsive/community-group-photo.webp 1440w"><img decoding="async" src="/babatunde-ogunlade-community-group-photo.jpg" alt="Babatunde Ogunlade with community members" loading="lazy" width="2048" height="1365" class="engagement-photo block w-full aspect-[4/3] object-cover"></picture><figcaption class="px-4 py-3 text-sm font-semibold text-[#0B1B3D]">Community engagement</figcaption></figure>
+          <figure class="overflow-hidden rounded-2xl border border-slate-200 shadow-sm reveal"><picture style="display:block"><source type="image/webp" sizes="(max-width: 720px) 100vw, 720px" srcset="https://res.cloudinary.com/uqwotqyo/image/upload/c_scale,w_360/f_webp/q_auto/v1798312268/babs-website/responsive/ibarapa-east-apc-secretariat-event.webp 360w, https://res.cloudinary.com/uqwotqyo/image/upload/c_scale,w_720/f_webp/q_auto/v1798312268/babs-website/responsive/ibarapa-east-apc-secretariat-event.webp 720w, https://res.cloudinary.com/uqwotqyo/image/upload/c_scale,w_1080/f_webp/q_auto/v1798312268/babs-website/responsive/ibarapa-east-apc-secretariat-event.webp 1080w"><img decoding="async" src="/babatunde-ogunlade-ibarapa-east-apc-secretariat-event.jpg" alt="Ibarapa East APC secretariat event" loading="lazy" width="1152" height="2048" class="engagement-photo block w-full aspect-[4/3] object-cover"></picture><figcaption class="px-4 py-3 text-sm font-semibold text-[#0B1B3D]">Stakeholder engagement</figcaption></figure>
         </div>
       </div>
     </section>
@@ -304,7 +305,7 @@
             <p class="mt-1 text-sm text-[#1F2421]/60">Fields marked <span class="text-red-600 font-bold">*</span> are required.</p>
             <div id="form-status" class="form-status hidden mt-6" role="status" aria-live="polite" tabindex="-1"></div>
             <form id="volunteer-form" action="mailto:media@babatundeogunlade.com" method="post" enctype="text/plain" class="mt-6 space-y-5" novalidate>
-              <div class="sr-only" aria-hidden="true"><label for="website">Leave this field empty</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
+              <div class="honeypot-field" aria-hidden="true"><label for="website">Leave this field empty</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
               <div><label for="fullname" class="form-label">Full name <span class="text-red-600">*</span></label><input type="text" id="fullname" name="fullname" class="form-input" autocomplete="name" placeholder="Your full name" required minlength="2" aria-describedby="fullname-error"><p id="fullname-error" class="field-error" data-error-for="fullname"></p></div>
               <div><label for="ward" class="form-label">Ward / location in Ibarapa East <span class="text-red-600">*</span></label><input type="text" id="ward" name="ward" class="form-input" autocomplete="off" placeholder="Your ward, town or community" required minlength="2" maxlength="100" aria-describedby="ward-error"><p id="ward-error" class="field-error" data-error-for="ward"></p></div>
               <div class="grid gap-5 sm:grid-cols-2">

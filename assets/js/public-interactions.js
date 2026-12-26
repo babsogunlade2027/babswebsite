@@ -20,7 +20,7 @@
         state.textContent = item.live ? "● LIVE NOW" : "OFFLINE";
         message.textContent = item.live
           ? "A live programme is now available. Watch the broadcast."
-          : "No live programme at the moment. Check the schedule and return for the next broadcast.";
+          : "No programme is streaming at present. Visit the schedule for the next broadcast or explore the archive.";
 
         if (!item.live) return;
 
@@ -40,7 +40,7 @@
       })
       .catch(function () {
         state.textContent = "BABS LIVE";
-        message.textContent = "Visit the BABS Live page for programme announcements.";
+        message.textContent = "Broadcast status is temporarily unavailable. Visit BABS Live for the next-broadcast schedule and archived programmes.";
       });
   }
 
