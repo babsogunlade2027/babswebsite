@@ -21,16 +21,16 @@ const PUBLIC_CSP = [
 
 const ADMIN_CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://unpkg.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https://avatars.githubusercontent.com",
-  "connect-src 'self' https://api.github.com",
-  "frame-src 'none'",
-  "frame-ancestors 'none'",
+  "connect-src 'self' https://api.github.com https://github.com https://unpkg.com",
+  "frame-src 'self' https://github.com",
+  "frame-ancestors 'self'",
   "object-src 'none'",
   "base-uri 'self'",
-  "form-action 'self'",
+  "form-action 'self' https://github.com",
   "upgrade-insecure-requests"
 ].join("; ");
 
@@ -1207,7 +1207,7 @@ async function serveFile(path, isAdmin, env) {
       extra["X-Robots-Tag"]="noindex, nofollow";
       extra["X-Frame-Options"]="SAMEORIGIN";
       extra["Content-Security-Policy"]=ADMIN_CSP;
-      extra["Cross-Origin-Opener-Policy"]="same-origin";
+      extra["Cross-Origin-Opener-Policy"]="same-origin-allow-popups";
     } else {
       extra["X-Frame-Options"]="DENY";
       extra["Content-Security-Policy"]=PUBLIC_CSP;
