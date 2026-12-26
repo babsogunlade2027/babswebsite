@@ -1131,7 +1131,7 @@ function canonicalPublicUrl(value, fallback) {
     if (target.protocol !== "https:") return fallback;
     target.protocol = "https:";
     target.hostname = "babatundeogunlade.com";
-    target.pathname = target.pathname.replace(/\\.html$/i, "").replace(/\\/$/, "") || "/";
+    target.pathname = target.pathname.replace(/\.html$/i, "").replace(/\/$/, "") || "/";
     target.search = "";
     target.hash = "";
     return target.toString();
