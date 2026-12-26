@@ -108,8 +108,7 @@ var photos=[
 ["babatunde-ogunlade-campaign-walk-with-broom.jpg","Campaign walk"],
 ["babatunde-ogunlade-portrait-traditional-red-attire.jpg","Traditional portrait"]
 ];
-var gallery=document.getElementById("gallery");
-if(gallery){gallery.innerHTML=photos.map(function(p){return '<figure class="card"><img src="/'+p[0]+'" alt="'+p[1]+'" loading="lazy"><figcaption>'+p[1]+'</figcaption></figure>';}).join("");}
+// Empty gallery containers stay empty until verified, dated album records are available.
 var newsList=document.getElementById("news-list");
 if(newsList){
  var search=document.getElementById("news-search"),filter=document.getElementById("news-filter"),count=document.getElementById("news-count"),results=document.getElementById("news-results"),allArticles=[];
@@ -141,7 +140,23 @@ if(newsList){
  fetch("/api/public/articles",{headers:{"Accept":"application/json"}}).then(function(response){if(!response.ok)throw new Error("CMS feed unavailable");return response.json();}).then(function(data){if(data&&Array.isArray(data.items)&&data.items.length){acceptItems(data.items);}else{return fetch("/news/articles.json",{headers:{"Accept":"application/json"}}).then(function(response){if(!response.ok)throw new Error("News archive unavailable");return response.json();}).then(acceptItems);}}).catch(function(){fetch("/news/articles.json",{headers:{"Accept":"application/json"}}).then(function(response){if(!response.ok)throw new Error("News archive unavailable");return response.json();}).then(acceptItems).catch(function(){newsList.textContent="";newsList.appendChild(el("p","empty","The newsroom is temporarily unavailable. Please try again later."));if(results)results.textContent="News archive unavailable";});});
 }
 var hero=document.querySelector(".page-hero .wrap");
-if(hero&&!document.querySelector(".page-hero img")){var path=location.pathname;var chosen=path.indexOf("press")>=0?photos[2][0]:path.indexOf("priorities")>=0?photos[5][0]:path.indexOf("about")>=0?photos[0][0]:null;if(chosen){var img=document.createElement("img");img.src="/"+chosen;img.alt="BABS community engagement";img.loading="lazy";img.decoding="async";img.width=chosen.indexOf("portrait")>=0?900:1200;img.height=chosen.indexOf("portrait")>=0?1100:800;img.style.cssText="display:block;width:100%;max-height:330px;object-fit:cover;border-radius:14px;margin-top:24px";hero.appendChild(img);}}
+if(hero&&!document.querySelector(".page-hero img")){
+ var path=location.pathname;
+ var chosen=path.indexOf("press")>=0?photos[2]:path.indexOf("priorities")>=0?photos[5]:path.indexOf("about")>=0?photos[0]:null;
+ var responsive={
+  "babatunde-ogunlade-portrait-white-attire-seated.jpg":{id:"babs-website/responsive/babs-portrait-white-seated",v:1798312237,w:1440,h:1800,widths:[480,960,1440]},
+  "babatunde-ogunlade-addressing-supporters-with-delegation.jpg":{id:"babs-website/responsive/addressing-supporters-with-delegation",v:1798312251,w:2048,h:1365,widths:[480,960,1440]},
+  "babatunde-ogunlade-seated-with-community-members.jpg":{id:"babs-website/responsive/seated-with-community-members",v:1798312281,w:1280,h:960,widths:[480,960,1280]}
+ };
+ if(chosen&&responsive[chosen[0]]){
+  var media=responsive[chosen[0]],picture=document.createElement("picture"),source=document.createElement("source"),img=document.createElement("img");
+  source.type="image/webp";source.sizes="(max-width: 720px) 100vw, 1000px";
+  source.srcset=media.widths.map(function(width){return "https://res.cloudinary.com/uqwotqyo/image/upload/c_scale,w_"+width+"/f_webp/q_auto/v"+media.v+"/"+media.id+".jpg "+width+"w";}).join(", ");
+  img.src="/"+chosen[0];img.alt=chosen[1];img.loading="lazy";img.decoding="async";img.width=media.w;img.height=media.h;
+  img.style.cssText="display:block;width:100%;max-height:330px;object-fit:cover;border-radius:14px;margin-top:24px";
+  picture.append(source,img);hero.appendChild(picture);
+ }
+}
 })();
 
 
