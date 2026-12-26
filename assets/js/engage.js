@@ -10,6 +10,7 @@
       event.preventDefault();
       if (!form.reportValidity()) return;
 
+      status.hidden = false;
       var button = form.querySelector('button[type="submit"]');
       var payload = Object.fromEntries(new FormData(form));
       if (payload.website) { status.textContent = "Thank you. Your information has been received."; form.reset(); return; }
