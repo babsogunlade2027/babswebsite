@@ -43,7 +43,7 @@ function headers(extra = {}) {
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
     "X-Permitted-Cross-Domain-Policies": "none",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Permissions-Policy": "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), interest-cohort=()",
     ...extra
   };
 }
@@ -1220,6 +1220,7 @@ async function serveFile(path, isAdmin, env) {
       extra["Cross-Origin-Opener-Policy"]="same-origin-allow-popups";
     } else {
       extra["X-Frame-Options"]="DENY";
+      extra["Cross-Origin-Opener-Policy"]="same-origin";
       extra["Content-Security-Policy"]=PUBLIC_CSP;
     }
     return new Response(upstream.body,{status:200,headers:headers(extra)});
