@@ -95,7 +95,7 @@
 (function(){
 "use strict";
 var nav=document.querySelector(".nav");
-if(nav&&!nav.querySelector('a[href="manifesto.html"]')){var a=document.createElement("a");a.href="manifesto.html";a.textContent="Manifesto";var press=nav.querySelector('a[href="press.html"]');nav.insertBefore(a,press||null);}
+if(nav&&!nav.querySelector('a[href="/manifesto"]')){var a=document.createElement("a");a.href="/manifesto";a.textContent="Manifesto";var press=nav.querySelector('a[href="/press"]');nav.insertBefore(a,press||null);}
 var photos=[
 ["babatunde-ogunlade-portrait-white-attire-seated.jpg","Hon. Babatunde Ogunlade"],
 ["babatunde-ogunlade-addressing-supporters-microphone.jpg","Addressing supporters"],
@@ -130,7 +130,7 @@ if(newsList){
    article.appendChild(el("h3","news-title",item.title));
    article.appendChild(el("p","news-summary",item.summary));
    var read=el("a","news-read-more","Read full "+(item.type==="News Report"?"report":"release"));
-   read.href="/news/"+encodeURIComponent(item.slug)+".html";
+   read.href="/news/"+encodeURIComponent(item.slug);
    read.setAttribute("aria-label","Read "+item.title);
    article.appendChild(read);
    newsList.appendChild(article);
@@ -141,7 +141,7 @@ if(newsList){
  fetch("/api/public/articles",{headers:{"Accept":"application/json"}}).then(function(response){if(!response.ok)throw new Error("CMS feed unavailable");return response.json();}).then(function(data){if(data&&Array.isArray(data.items)&&data.items.length){acceptItems(data.items);}else{return fetch("/news/articles.json",{headers:{"Accept":"application/json"}}).then(function(response){if(!response.ok)throw new Error("News archive unavailable");return response.json();}).then(acceptItems);}}).catch(function(){fetch("/news/articles.json",{headers:{"Accept":"application/json"}}).then(function(response){if(!response.ok)throw new Error("News archive unavailable");return response.json();}).then(acceptItems).catch(function(){newsList.textContent="";newsList.appendChild(el("p","empty","The newsroom is temporarily unavailable. Please try again later."));if(results)results.textContent="News archive unavailable";});});
 }
 var hero=document.querySelector(".page-hero .wrap");
-if(hero&&!document.querySelector(".page-hero img")){var path=location.pathname;var chosen=path.indexOf("press")>=0?photos[2][0]:path.indexOf("priorities")>=0?photos[5][0]:path.indexOf("about")>=0?photos[0][0]:null;if(chosen){var img=document.createElement("img");img.src="/"+chosen;img.alt="BABS community engagement";img.loading="lazy";img.style.cssText="display:block;width:100%;max-height:330px;object-fit:cover;border-radius:14px;margin-top:24px";hero.appendChild(img);}}
+if(hero&&!document.querySelector(".page-hero img")){var path=location.pathname;var chosen=path.indexOf("press")>=0?photos[2][0]:path.indexOf("priorities")>=0?photos[5][0]:path.indexOf("about")>=0?photos[0][0]:null;if(chosen){var img=document.createElement("img");img.src="/"+chosen;img.alt="BABS community engagement";img.loading="lazy";img.decoding="async";img.width=1200;img.height=800;img.style.cssText="display:block;width:100%;max-height:330px;object-fit:cover;border-radius:14px;margin-top:24px";hero.appendChild(img);}}
 })();
 
 
@@ -157,7 +157,7 @@ fetch("/api/public/navigation",{credentials:"same-origin",cache:"no-store"}).the
   nav.appendChild(a);
  });});
 }).catch(function(){});
-if(location.pathname.endsWith("/about.html")){
+if(location.pathname==="/about"||location.pathname.endsWith("/about.html")){
  fetch("/api/public/profile",{credentials:"same-origin",cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).then(function(d){
   var items=d&&d.items||[],target=document.querySelector("#main .block .split > div:first-child");if(!items.length||!target)return;
   var fragment=document.createDocumentFragment();items.forEach(function(item){
@@ -169,7 +169,7 @@ if(location.pathname.endsWith("/about.html")){
   });target.replaceChildren(fragment);
  }).catch(function(){});
 }
-if(location.pathname.endsWith("/priorities.html")){
+if(location.pathname==="/priorities"||location.pathname.endsWith("/priorities.html")){
  fetch("/api/public/policies",{credentials:"same-origin",cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).then(function(d){
   var items=d&&d.items||[],target=document.querySelector("#main .grid.g2");if(!items.length||!target)return;
   var fragment=document.createDocumentFragment();items.forEach(function(item){
