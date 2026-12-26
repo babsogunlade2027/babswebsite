@@ -54,7 +54,7 @@
       var items = Array.isArray(data.items) ? data.items : [];
       eventList.replaceChildren();
       if (!items.length) {
-        eventList.textContent = "No upcoming events scheduled yet. Visit the News page for the latest public updates."; var newsLink=document.createElement("a"); newsLink.href="/news/"; newsLink.textContent="Visit News"; eventList.appendChild(document.createTextNode(" ")); eventList.appendChild(newsLink);
+        eventList.textContent = "No upcoming events scheduled yet. Visit the News page for the latest public updates."; var newsLink=document.createElement("a"); newsLink.href="/press#news"; newsLink.textContent="Visit News"; eventList.appendChild(document.createTextNode(" ")); eventList.appendChild(newsLink);
         return;
       }
 
@@ -81,6 +81,6 @@
       });
     })
     .catch(function () {
-      eventList.textContent = "No upcoming events scheduled yet. Visit the News page for the latest public updates."; var newsLink=document.createElement("a"); newsLink.href="/news/"; newsLink.textContent="Visit News"; eventList.appendChild(document.createTextNode(" ")); eventList.appendChild(newsLink);
+      eventList.textContent = "No upcoming events scheduled yet. Visit the News page for the latest public updates."; var newsLink=document.createElement("a"); newsLink.href="/press#news"; newsLink.textContent="Visit News"; eventList.appendChild(document.createTextNode(" ")); eventList.appendChild(newsLink);
     });
 })();
