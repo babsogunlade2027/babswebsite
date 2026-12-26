@@ -15,7 +15,7 @@ var photos=[
 ["babatunde-ogunlade-portrait-traditional-red-attire.jpg","Traditional portrait"]
 ];
 var gallery=document.getElementById("gallery");
-if(gallery){gallery.innerHTML=photos.map(function(p){return '<figure class="card"><img src="/'+p[0]+'" alt="'+p[1]+'" loading="lazy"><figcaption>'+p[1]+'</figcaption></figure>';}).join("");}
+if(gallery){gallery.innerHTML=photos.map(function(p){var portrait=p[0].indexOf('portrait')>=0;return '<figure class="card"><img src="/'+p[0]+'" alt="'+p[1]+'" width="'+(portrait?900:1200)+'" height="'+(portrait?1100:800)+'" loading="lazy" decoding="async"><figcaption>'+p[1]+'</figcaption></figure>';}).join("");}
 var news=document.querySelector("[data-news]");
-if(news){fetch("/news/index.json").then(function(r){if(!r.ok)throw Error("News feed unavailable");return r.json();}).then(function(items){news.innerHTML='<div class="grid">'+items.map(function(n){return '<article class="card"><p class="kicker">'+n.type+' · '+n.date+'</p><h3>'+n.title+'</h3><p>'+n.summary+'</p><a href="/press.html#'+n.slug+'">Read release</a></article>';}).join("")+'</div>';}).catch(function(){news.innerHTML='<p class="empty">News updates are temporarily unavailable. Please check again shortly.</p>';});}
+if(news){fetch("/news/index.json").then(function(r){if(!r.ok)throw Error("News feed unavailable");return r.json();}).then(function(items){news.innerHTML='<div class="grid">'+items.map(function(n){return '<article class="card"><p class="kicker">'+n.type+' · '+n.date+'</p><h3>'+n.title+'</h3><p>'+n.summary+'</p><a href="/news/'+encodeURIComponent(n.slug)+'">Read release</a></article>';}).join("")+'</div>';}).catch(function(){news.innerHTML='<p class="empty">News updates are temporarily unavailable. Please check again shortly.</p>';});}
 })();
