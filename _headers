@@ -55,3 +55,21 @@
   Cache-Control: public, max-age=0, must-revalidate
 /news/*.json
   Cache-Control: public, max-age=300, must-revalidate
+
+/robots.txt
+  Cache-Control: public, max-age=300
+
+/sitemap.xml
+  Cache-Control: public, max-age=300
+
+# Root-level media files use the same short cache as the Worker fallback.
+/*.jpg
+  Cache-Control: public, max-age=300
+/*.jpeg
+  Cache-Control: public, max-age=300
+/*.png
+  Cache-Control: public, max-age=300
+/*.webp
+  Cache-Control: public, max-age=300
+/*.svg
+  Cache-Control: public, max-age=300
