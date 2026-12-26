@@ -1,2 +1,14 @@
-# Canonical host redirect. Configure both hostnames on the Cloudflare zone.
+# Canonical host redirect. Apex babatundeogunlade.com is authoritative.
 https://www.babatundeogunlade.com/* https://babatundeogunlade.com/:splat 301
+
+# Legacy static-page URLs -> clean routes
+/about.html /about 301
+/priorities.html /priorities 301
+/manifesto.html /manifesto 301
+/press.html /press 301
+/gallery.html /gallery 301
+/live.html /live 301
+/engage.html /engage 301
+/contact.html /contact 301
+/privacy.html /privacy 301
+/thank-you.html /thank-you 301
