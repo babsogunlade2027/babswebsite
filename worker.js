@@ -1100,18 +1100,28 @@ async function api(request, env) {
 
 async function publicSitemap(env) {
   const base="https://babatundeogunlade.com";
-  const urls=["/","/about","/priorities","/press","/gallery","/contact","/manifesto","/privacy","/engage","/live"];
+  const urls=new Set(["/","/about","/priorities","/press","/gallery","/contact","/manifesto","/privacy","/engage","/live"]);
+  // The public static news feed is authoritative for the 25 pre-CMS articles.
+  // Keep it in the sitemap even when the D1 CMS has no matching row.
+  try {
+    const feedUrl="https://raw.githubusercontent.com/"+REPOSITORY+"/"+CONTENT_BRANCH+"/news/index.json";
+    const feedResponse=await fetch(feedUrl,{headers:{Accept:"application/json","User-Agent":"BABS-Cloudflare-Worker"}});
+    if(feedResponse.ok){
+      const feed=await feedResponse.json();
+      for(const item of Array.isArray(feed)?feed:[])if(item&&/^[a-z0-9-]+$/.test(item.slug||""))urls.add("/news/"+encodeURIComponent(item.slug));
+    }
+  } catch(e) { /* Static sitemap fallback remains available from the repository. */ }
   if(env.DB){
     const [articles,pages]=await Promise.all([
       env.DB.prepare("SELECT slug,published_at FROM articles WHERE status='published' AND (scheduled_at IS NULL OR scheduled_at<=?)").bind(new Date().toISOString()).all(),
       env.DB.prepare("SELECT slug,published_at FROM pages WHERE status='published'").all()
     ]);
-    for(const a of articles.results||[])urls.push("/news/"+encodeURIComponent(a.slug));
-    for(const p of pages.results||[])urls.push("/pages/"+encodeURIComponent(p.slug));
+    for(const a of articles.results||[])if(/^[a-z0-9-]+$/.test(a.slug||""))urls.add("/news/"+encodeURIComponent(a.slug));
+    for(const p of pages.results||[])if(/^[a-z0-9-]+$/.test(p.slug||""))urls.add("/pages/"+encodeURIComponent(p.slug));
   }
   const xml='<?xml version="1.0" encoding="UTF-8"?>'+
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+
-    urls.map(path=>'<url><loc>'+base+path+'</loc></url>').join("")+
+    Array.from(urls).map(path=>'<url><loc>'+base+path+'</loc></url>').join("")+
     '</urlset>';
   return new Response(xml,{status:200,headers:headers({"Content-Type":"application/xml; charset=utf-8","Cache-Control":"public, max-age=300","X-Content-Type-Options":"nosniff"})});
 }
