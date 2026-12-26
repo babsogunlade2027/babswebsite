@@ -22,7 +22,7 @@
   Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), interest-cohort=()
   Cross-Origin-Opener-Policy: same-origin
   X-Permitted-Cross-Domain-Policies: none
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'; frame-src 'self' https://www.youtube-nocookie.com https://www.facebook.com https://*.cloudflarestream.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://raw.githubusercontent.com https://res.cloudinary.com; connect-src 'self'; frame-src https://*.cloudflarestream.com https://www.youtube-nocookie.com https://www.youtube.com https://www.facebook.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests
 
 # Static assets: cache for an hour, then revalidate (file names are not hashed)
 /assets/*
@@ -46,4 +46,30 @@
 
 /.well-known/assetlinks.json
   Content-Type: application/json
+  Cache-Control: public, max-age=300
+
+# Public documents and unversioned assets must revalidate; do not mark unhashed files immutable.
+/*.html
+  Cache-Control: public, max-age=0, must-revalidate
+/news/*.html
+  Cache-Control: public, max-age=0, must-revalidate
+/news/*.json
+  Cache-Control: public, max-age=300, must-revalidate
+
+/robots.txt
+  Cache-Control: public, max-age=300
+
+/sitemap.xml
+  Cache-Control: public, max-age=300
+
+# Root-level media files use the same short cache as the Worker fallback.
+/*.jpg
+  Cache-Control: public, max-age=300
+/*.jpeg
+  Cache-Control: public, max-age=300
+/*.png
+  Cache-Control: public, max-age=300
+/*.webp
+  Cache-Control: public, max-age=300
+/*.svg
   Cache-Control: public, max-age=300

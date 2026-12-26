@@ -21,3 +21,18 @@ ADMIN_GITHUB_IDS = "351999827"
 
 [triggers]
 crons = ["* * * * *"]
+# Cloudflare Workers Builds preview bindings. These deliberately reuse only
+# the isolated staging resources; never point previews at production D1/R2.
+[previews.vars]
+CONTENT_BRANCH = "main"
+ADMIN_GITHUB_IDS = "351999827"
+
+[[previews.d1_databases]]
+binding = "DB"
+database_name = "babs-cms-staging"
+database_id = "22ddccb3-9d97-4260-88be-9af55a999e1d"
+migrations_dir = "migrations"
+
+[[previews.r2_buckets]]
+binding = "MEDIA"
+bucket_name = "babs-media-preview"

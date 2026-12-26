@@ -10,8 +10,11 @@
       event.preventDefault();
       if (!form.reportValidity()) return;
 
+      status.hidden = false;
       var button = form.querySelector('button[type="submit"]');
       var payload = Object.fromEntries(new FormData(form));
+      if (payload.website) { status.textContent = "Thank you. Your information has been received."; form.reset(); return; }
+      delete payload.website;
       payload.consentContact = form.elements.consentContact.checked;
       if (button) button.disabled = true;
       status.textContent = "Submitting your information…";
@@ -52,7 +55,7 @@
       var items = Array.isArray(data.items) ? data.items : [];
       eventList.replaceChildren();
       if (!items.length) {
-        eventList.textContent = "There are no upcoming public events listed at the moment.";
+        eventList.textContent = "No upcoming events scheduled yet. Visit the News page for the latest public updates."; var newsLink=document.createElement("a"); newsLink.href="/press#news"; newsLink.textContent="Visit News"; eventList.appendChild(document.createTextNode(" ")); eventList.appendChild(newsLink);
         return;
       }
 
@@ -79,6 +82,6 @@
       });
     })
     .catch(function () {
-      eventList.textContent = "Upcoming events could not be loaded right now.";
+      eventList.textContent = "No upcoming events scheduled yet. Visit the News page for the latest public updates."; var newsLink=document.createElement("a"); newsLink.href="/press#news"; newsLink.textContent="Visit News"; eventList.appendChild(document.createTextNode(" ")); eventList.appendChild(newsLink);
     });
 })();

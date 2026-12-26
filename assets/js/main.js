@@ -14,7 +14,7 @@
   var CONFIG = {
     SCROLL_HEADER_OFFSET: 20,
     BACK_TO_TOP_THRESHOLD: 500,
-    CONTACT_EMAIL: 'babstunde2008@gmail.com'
+    CONTACT_EMAIL: 'media@babatundeogunlade.com'
   };
 
   /* ----------------------------------------------------------------------
@@ -256,7 +256,7 @@
         summary.textContent = item.summary || 'Read the Press Centre for further information.';
         var link = document.createElement('a');
         link.className = 'read-more';
-        link.href = '/news/' + encodeURIComponent(item.slug || '') + '.html';
+        link.href = '/news/' + encodeURIComponent(item.slug || '');
         link.textContent = item.type === 'News Report' ? 'Read full report' : 'Read full release';
         link.setAttribute('aria-label', 'Read: ' + (item.title || 'campaign update'));
         article.appendChild(meta);

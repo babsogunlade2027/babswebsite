@@ -7,10 +7,20 @@
   <meta name="theme-color" content="#0B1B3D">
   <title>Community Engagement | BABS Ogunlade</title>
   <meta name="description" content="Share a constituency concern or register interest in volunteering for public community activities.">
-  <link rel="canonical" href="https://babatundeogunlade.com/engage.html">
+  <link rel="canonical" href="https://babatundeogunlade.com/engage">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/styles.css">
   <link rel="stylesheet" href="/assets/css/utilities.css">
+<style>.form-trap{position:absolute!important;left:-10000px!important;width:1px!important;height:1px!important;overflow:hidden!important}</style>
+<meta property="og:type" content="website">
+<meta property="og:title" content="Community Engagement | BABS Ogunlade">
+<meta property="og:description" content="Share a constituency concern or register interest in voluntary community activities.">
+<meta property="og:url" content="https://babatundeogunlade.com/engage">
+<meta property="og:image" content="https://res.cloudinary.com/uqwotqyo/image/upload/v1795343310/babs-website/babs-og-share-logo-source.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Community Engagement | BABS Ogunlade">
+<meta name="twitter:description" content="Share a constituency concern or register interest in voluntary community activities.">
+<meta name="twitter:image" content="https://res.cloudinary.com/uqwotqyo/image/upload/v1795343310/babs-website/babs-og-share-logo-source.png">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -22,10 +32,10 @@
     </a>
     <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
     <nav class="nav" id="site-nav" aria-label="Main navigation">
-      <a href="/">Home</a><a href="/about.html">About</a><a href="/priorities.html">Priorities</a>
-      <a href="/manifesto.html">Manifesto</a><a href="/press.html">Press Centre</a>
-      <a href="/gallery.html">Gallery</a><a href="/live.html">BABS Live</a>
-      <a href="/engage.html" aria-current="page">Engage</a><a href="/contact.html">Contact</a>
+      <a href="/">Home</a><a href="/about">About</a><a href="/priorities">Priorities</a>
+      <a href="/manifesto">Manifesto</a><a href="/press">Press Centre</a>
+      <a href="/gallery">Gallery</a><a href="/live">BABS Live</a>
+      <a href="/engage" aria-current="page">Engage</a><a href="/contact">Contact</a>
     </nav>
   </div></header>
   <main id="main">
@@ -39,12 +49,13 @@
         <section class="card events-card" aria-labelledby="events-title">
           <span class="kicker">Community calendar</span>
           <h2 id="events-title">Upcoming public events</h2>
-          <div id="public-events" class="muted" aria-live="polite">Loading upcoming events…</div>
+          <div id="public-events" role="status" aria-live="polite" class="muted" aria-live="polite">Loading upcoming events…</div>
         </section>
         <div class="grid g2 engagement-forms">
           <section class="card" aria-labelledby="concern-title">
             <h2 id="concern-title">Share a concern</h2>
             <form id="contact-form">
+<div class="form-trap" aria-hidden="true"><label for="contact-website">Leave this field empty</label><input id="contact-website" name="website" tabindex="-1" autocomplete="off"></div>
               <div class="field"><label for="contact-name">Full name</label><input id="contact-name" name="fullName" required maxlength="120" autocomplete="name"></div>
               <div class="field"><label for="contact-email">Email (optional)</label><input id="contact-email" name="email" type="email" maxlength="180" autocomplete="email"></div>
               <div class="field"><label for="contact-phone">Phone (optional)</label><input id="contact-phone" name="phone" type="tel" maxlength="40" autocomplete="tel"></div>
@@ -54,11 +65,12 @@
               <label class="checkbox"><input type="checkbox" name="consentContact" required><span>I consent to being contacted about this enquiry.</span></label>
               <button type="submit">Submit enquiry</button>
             </form>
-            <div id="contact-result" class="notice" role="status" aria-live="polite" hidden></div>
+            <div id="contact-result" role="status" aria-live="polite" aria-atomic="true" class="notice" role="status" aria-live="polite" hidden></div>
           </section>
           <section class="card" aria-labelledby="volunteer-title">
             <h2 id="volunteer-title">Volunteer registration</h2>
             <form id="volunteer-form">
+<div class="form-trap" aria-hidden="true"><label for="volunteer-website">Leave this field empty</label><input id="volunteer-website" name="website" tabindex="-1" autocomplete="off"></div>
               <div class="field"><label for="volunteer-name">Full name</label><input id="volunteer-name" name="fullName" required maxlength="120" autocomplete="name"></div>
               <div class="field"><label for="volunteer-phone">Phone</label><input id="volunteer-phone" name="phone" type="tel" required maxlength="40" autocomplete="tel"></div>
               <div class="field"><label for="volunteer-email">Email (optional)</label><input id="volunteer-email" name="email" type="email" maxlength="180" autocomplete="email"></div>
@@ -68,19 +80,19 @@
               <label class="checkbox"><input type="checkbox" name="consentContact" required><span>I consent to being contacted about this voluntary registration.</span></label>
               <button type="submit">Register interest</button>
             </form>
-            <div id="volunteer-result" class="notice" role="status" aria-live="polite" hidden></div>
+            <div id="volunteer-result" role="status" aria-live="polite" aria-atomic="true" class="notice" role="status" aria-live="polite" hidden></div>
           </section>
         </div>
-        <p class="form-note">Your details are used only to respond to your enquiry or voluntary registration. Read our <a href="/privacy.html">privacy notice</a>.</p>
+        <p class="form-note">We aim to respond within 3–5 working days. Your details are used only to respond to your enquiry or voluntary registration. Read our <a href="/privacy">privacy notice</a>.</p>
       </div>
     </section>
   </main>
   <footer class="site-footer"><div class="wrap">
     <div class="fgrid">
       <div><h3>Hon. Babatunde Sunday Ogunlade</h3><p>Vision to Lead. Capacity to Deliver.</p><p>Building a stronger, more united Ibarapa East.</p></div>
-      <div><h3>Explore</h3><ul><li><a href="/about.html">Biography</a></li><li><a href="/priorities.html">Proposed priorities</a></li><li><a href="/manifesto.html">Manifesto</a></li></ul></div>
-      <div><h3>Media</h3><ul><li><a href="/press.html">Press Centre</a></li><li><a href="/gallery.html">Photo gallery</a></li><li><a href="/live.html">BABS Live</a></li></ul></div>
-      <div><h3>Contact</h3><ul><li><a href="/engage.html">Community engagement</a></li><li><a href="/contact.html">Contact the media desk</a></li><li><a href="/privacy.html">Privacy notice</a></li></ul></div>
+      <div><h3>Explore</h3><ul><li><a href="/about">Biography</a></li><li><a href="/priorities">Proposed priorities</a></li><li><a href="/manifesto">Manifesto</a></li></ul></div>
+      <div><h3>Media</h3><ul><li><a href="/press">Press Centre</a></li><li><a href="/gallery">Photo gallery</a></li><li><a href="/live">BABS Live</a></li></ul></div>
+      <div><h3>Contact</h3><ul><li><a href="/engage">Community engagement</a></li><li><a href="/contact">Contact the media desk</a></li><li><a href="/privacy">Privacy notice</a></li></ul></div>
     </div>
     <div class="legal">© <span data-year></span> Hon. Babatunde Sunday Ogunlade. All rights reserved.</div>
   </div></footer>

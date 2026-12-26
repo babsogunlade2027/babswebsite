@@ -21,16 +21,16 @@ const PUBLIC_CSP = [
 
 const ADMIN_CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://unpkg.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https://avatars.githubusercontent.com",
-  "connect-src 'self' https://api.github.com",
-  "frame-src 'none'",
-  "frame-ancestors 'none'",
+  "connect-src 'self' https://api.github.com https://github.com https://unpkg.com",
+  "frame-src 'self' https://github.com",
+  "frame-ancestors 'self'",
   "object-src 'none'",
   "base-uri 'self'",
-  "form-action 'self'",
+  "form-action 'self' https://github.com",
   "upgrade-insecure-requests"
 ].join("; ");
 
@@ -41,7 +41,9 @@ function headers(extra = {}) {
   return {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    "X-Permitted-Cross-Domain-Policies": "none",
+    "Permissions-Policy": "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), interest-cohort=()",
     ...extra
   };
 }
@@ -586,6 +588,7 @@ async function api(request, env) {
     if(!originOk(request))return json({ok:false,error:"Origin validation failed."},403);
     if(!await allowRateLimit(request,env,"crm-volunteer",3,60*60*1000))return json({ok:false,error:"Too many submissions. Please try again later."},429,{"Retry-After":"3600"});
     const body=await request.json().catch(()=>null);
+    if(body&&typeof body.website==="string"&&body.website.trim())return json({ok:true,message:"Your registration has been received."},201);
     const name=clean(body&&body.fullName,120),phone=clean(body&&body.phone,40),email=clean(body&&body.email,180),community=clean(body&&body.community,100),availability=clean(body&&body.availability,200),interests=clean(body&&body.interests,500);
     if(!name||!phone||!(body&&body.consentContact===true))return json({ok:false,error:"Name, phone number and consent to be contacted are required."},422);
     await env.DB.prepare("INSERT INTO crm_volunteers (id,full_name,email,phone,community,availability,interests,consent_contact) VALUES (?,?,?,?,?,?,?,1)").bind(crypto.randomUUID(),name,email||null,phone,community||null,availability||null,interests||null).run();
@@ -615,6 +618,7 @@ async function api(request, env) {
     if(!originOk(request))return json({ok:false,error:"Origin validation failed."},403);
     if(!await allowRateLimit(request,env,"crm-contact",5,60*60*1000))return json({ok:false,error:"Too many submissions. Please try again later."},429,{"Retry-After":"3600"});
     const body=await request.json().catch(()=>null);
+    if(body&&typeof body.website==="string"&&body.website.trim())return json({ok:true,message:"Your message has been received."},201);
     const name=clean(body&&body.fullName,120),email=clean(body&&body.email,180),phone=clean(body&&body.phone,40),community=clean(body&&body.community,100),message=clean(body&&body.message,2000),type=clean(body&&body.enquiryType,40);
     if(!name||!message||!(body&&body.consentContact===true))return json({ok:false,error:"Name, message and consent to be contacted are required."},422);
     await env.DB.prepare("INSERT INTO crm_contacts (id,full_name,email,phone,community,enquiry_type,message,consent_contact) VALUES (?,?,?,?,?,?,?,1)").bind(crypto.randomUUID(),name,email||null,phone||null,community||null,type||"general",message).run();
@@ -1096,18 +1100,28 @@ async function api(request, env) {
 
 async function publicSitemap(env) {
   const base="https://babatundeogunlade.com";
-  const urls=["/","/about.html","/priorities.html","/press.html","/gallery.html","/contact.html","/manifesto.html","/privacy.html"];
+  const urls=new Set(["/","/about","/priorities","/press","/gallery","/contact","/manifesto","/privacy","/engage","/live"]);
+  // The public static news feed is authoritative for the 25 pre-CMS articles.
+  // Keep it in the sitemap even when the D1 CMS has no matching row.
+  try {
+    const feedUrl="https://raw.githubusercontent.com/"+REPOSITORY+"/"+CONTENT_BRANCH+"/news/index.json";
+    const feedResponse=await fetch(feedUrl,{headers:{Accept:"application/json","User-Agent":"BABS-Cloudflare-Worker"}});
+    if(feedResponse.ok){
+      const feed=await feedResponse.json();
+      for(const item of Array.isArray(feed)?feed:[])if(item&&/^[a-z0-9-]+$/.test(item.slug||""))urls.add("/news/"+encodeURIComponent(item.slug));
+    }
+  } catch(e) { /* Static sitemap fallback remains available from the repository. */ }
   if(env.DB){
     const [articles,pages]=await Promise.all([
       env.DB.prepare("SELECT slug,published_at FROM articles WHERE status='published' AND (scheduled_at IS NULL OR scheduled_at<=?)").bind(new Date().toISOString()).all(),
       env.DB.prepare("SELECT slug,published_at FROM pages WHERE status='published'").all()
     ]);
-    for(const a of articles.results||[])urls.push("/news/"+encodeURIComponent(a.slug)+".html");
-    for(const p of pages.results||[])urls.push("/pages/"+encodeURIComponent(p.slug)+".html");
+    for(const a of articles.results||[])if(/^[a-z0-9-]+$/.test(a.slug||""))urls.add("/news/"+encodeURIComponent(a.slug));
+    for(const p of pages.results||[])if(/^[a-z0-9-]+$/.test(p.slug||""))urls.add("/pages/"+encodeURIComponent(p.slug));
   }
   const xml='<?xml version="1.0" encoding="UTF-8"?>'+
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+
-    urls.map(path=>'<url><loc>'+base+path+'</loc></url>').join("")+
+    Array.from(urls).map(path=>'<url><loc>'+base+path+'</loc></url>').join("")+
     '</urlset>';
   return new Response(xml,{status:200,headers:headers({"Content-Type":"application/xml; charset=utf-8","Cache-Control":"public, max-age=300","X-Content-Type-Options":"nosniff"})});
 }
@@ -1117,10 +1131,23 @@ async function publicPageBySlug(env, slug) {
     "SELECT title,seo_title,meta_description,canonical_url,og_image_media_id,slug,excerpt,body_markdown,published_at FROM pages WHERE slug=? AND status='published' LIMIT 1"
   ).bind(slug).first();
   if (!row) return null;
-  const title=escapeHtml(row.title),seoTitle=escapeHtml(row.seo_title||row.title),description=escapeHtml(row.meta_description||row.excerpt||row.title),canonical=escapeHtml(row.canonical_url||("https://babatundeogunlade.com/pages/"+encodeURIComponent(row.slug)+".html"));
+  const title=escapeHtml(row.title),seoTitle=escapeHtml(row.seo_title||row.title),description=escapeHtml(row.meta_description||row.excerpt||row.title),canonical=escapeHtml(row.canonical_url||("https://babatundeogunlade.com/pages/"+encodeURIComponent(row.slug)));
   const paragraphs=String(row.body_markdown||"").split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean).map(x=>"<p>"+escapeHtml(x).replace(/\n/g,"<br>")+"</p>").join("\n");
-  const html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow"><title>${seoTitle} | BABS Ogunlade</title><meta name="description" content="${description}"><link rel="canonical" href="${canonical}"><meta property="og:title" content="${seoTitle}"><meta property="og:description" content="${description}"><link rel="stylesheet" href="/assets/styles.css"></head><body><header class="site-header"><div class="wrap"><a class="brand" href="/"><span class="brand-mark">BABS</span><span class="brand-text"><strong>Hon. Babatunde Sunday Ogunlade</strong><span>Public Information</span></span></a><nav class="nav"><a href="/">Home</a><a href="/about.html">About</a><a href="/priorities.html">Priorities</a><a href="/press.html">Press Centre</a></nav></div></header><main class="cms-article"><a class="back" href="/">← Home</a><h1>${title}</h1><div class="body">${paragraphs}</div></main></body></html>`;
+  const image="https://res.cloudinary.com/uqwotqyo/image/upload/v1795343310/babs-website/babs-og-share-logo-source.png";
+  const html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow"><title>${seoTitle} | BABS Ogunlade</title><meta name="description" content="${description}"><link rel="canonical" href="${canonical}"><meta property="og:type" content="website"><meta property="og:site_name" content="BABS Ogunlade"><meta property="og:title" content="${seoTitle}"><meta property="og:description" content="${description}"><meta property="og:url" content="${canonical}"><meta property="og:image" content="${image}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${seoTitle}"><meta name="twitter:description" content="${description}"><meta name="twitter:image" content="${image}"><link rel="stylesheet" href="/assets/styles.css"></head><body><header class="site-header"><div class="wrap"><a class="brand" href="/"><span class="brand-mark">BABS</span><span class="brand-text"><strong>Hon. Babatunde Sunday Ogunlade</strong><span>Public Information</span></span></a><nav class="nav"><a href="/">Home</a><a href="/about">About</a><a href="/priorities">Priorities</a><a href="/press">Press Centre</a></nav></div></header><main class="cms-article"><a class="back" href="/">← Home</a><h1>${title}</h1><div class="body">${paragraphs}</div></main></body></html>`;
   return new Response(html,{status:200,headers:headers({"Content-Type":"text/html; charset=utf-8","Cache-Control":"public, max-age=60","Content-Security-Policy":PUBLIC_CSP,"X-Frame-Options":"DENY"})});
+}
+function canonicalPublicUrl(value, fallback) {
+  try {
+    const target = new URL(value || fallback);
+    if (target.protocol !== "https:") return fallback;
+    target.protocol = "https:";
+    target.hostname = "babatundeogunlade.com";
+    target.pathname = target.pathname.replace(/\.html$/i, "").replace(/\/$/, "") || "/";
+    target.search = "";
+    target.hash = "";
+    return target.toString();
+  } catch { return fallback; }
 }
 function escapeHtml(value) {
   return String(value == null ? "" : value).replace(/[&<>"']/g, ch => ({
@@ -1138,10 +1165,14 @@ async function publicArticlePage(env, slug) {
   const title = escapeHtml(row.title);
   const seoTitle = escapeHtml(row.seo_title || row.title);
   const description = escapeHtml(row.meta_description || row.excerpt || row.title);
-  const canonical = escapeHtml(row.canonical_url || ("https://babatundeogunlade.com/news/"+encodeURIComponent(row.slug)+".html"));
+  const canonical = escapeHtml(canonicalPublicUrl(row.canonical_url,"https://babatundeogunlade.com/news/"+encodeURIComponent(row.slug)));
   const category = escapeHtml(row.category || "News and Updates");
   const dateLabel = row.published_at ? new Date(row.published_at).toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"}) : "";
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow"><title>${seoTitle} | BABS Ogunlade</title><meta name="description" content="${description}"><link rel="canonical" href="${canonical}"><meta property="og:type" content="article"><meta property="og:title" content="${title}"><meta property="og:description" content="${description}"><meta property="og:url" content="https://babatundeogunlade.com/news/${encodeURIComponent(row.slug)}.html"><link rel="stylesheet" href="/assets/styles.css"><style>.cms-article{max-width:850px;margin:0 auto;padding:52px 22px 80px}.cms-article h1{font-size:clamp(2rem,5vw,3.4rem);line-height:1.12;color:#0A2540}.cms-article .meta{color:#64748b;font-size:13px;margin:18px 0 30px}.cms-article .body{font-size:17px;line-height:1.85;color:#243244}.cms-article .body p{margin:0 0 1.25em}.cms-article .back{color:#008751;font-weight:700}</style></head><body><header class="site-header"><div class="wrap"><a class="brand" href="/"><span class="brand-mark">BABS</span><span class="brand-text"><strong>Hon. Babatunde Sunday Ogunlade</strong><span>Public Information</span></span></a><nav class="nav"><a href="/">Home</a><a href="/about.html">About</a><a href="/priorities.html">Priorities</a><a href="/press.html">Press Centre</a></nav></div></header><main class="cms-article"><a class="back" href="/press.html#news">← Back to Press Centre</a><p class="eyebrow">${category}</p><h1>${title}</h1><div class="meta">${escapeHtml(dateLabel)} · Official BABS Ogunlade update</div><div class="body">${paragraphs}</div></main><footer class="site-footer"><div class="wrap"><p>© ${new Date().getFullYear()} Babatunde Sunday Ogunlade. All rights reserved.</p></div></footer></body></html>`;
+  const image = "https://res.cloudinary.com/uqwotqyo/image/upload/v1795343310/babs-website/babs-og-share-logo-source.png";
+  const published = row.published_at ? new Date(row.published_at).toISOString() : "";
+  const articleSchema = {"@context":"https://schema.org","@type":"NewsArticle","headline":row.title,"description":row.meta_description||row.excerpt||row.title,"datePublished":published||undefined,"dateModified":published||undefined,"mainEntityOfPage":{"@type":"WebPage","@id":canonical},"image":[image],"author":{"@type":"Person","name":"Hon. Babatunde Sunday Ogunlade"},"publisher":{"@type":"Organization","name":"BABS Press Centre","logo":{"@type":"ImageObject","url":image}}};
+  const schemaJson = JSON.stringify(articleSchema).replace(/</g,"\\u003c");
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow"><title>${seoTitle} | BABS Ogunlade</title><meta name="description" content="${description}"><link rel="canonical" href="${canonical}"><meta property="og:type" content="article"><meta property="og:site_name" content="BABS Press Centre"><meta property="og:title" content="${title}"><meta property="og:description" content="${description}"><meta property="og:url" content="${canonical}"><meta property="og:image" content="${image}"><meta property="og:image:alt" content="Official BABS logo — Hon. Babatunde Sunday Ogunlade"><meta property="article:published_time" content="${published}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${title}"><meta name="twitter:description" content="${description}"><meta name="twitter:image" content="${image}"><script type="application/ld+json">${schemaJson}</script><link rel="stylesheet" href="/assets/styles.css"><style>.cms-article{max-width:850px;margin:0 auto;padding:52px 22px 80px}.cms-article h1{font-size:clamp(2rem,5vw,3.4rem);line-height:1.12;color:#0A2540}.cms-article .meta{color:#64748b;font-size:13px;margin:18px 0 30px}.cms-article .body{font-size:17px;line-height:1.85;color:#243244}.cms-article .body p{margin:0 0 1.25em}.cms-article .back{color:#008751;font-weight:700}</style></head><body><header class="site-header"><div class="wrap"><a class="brand" href="/"><span class="brand-mark">BABS</span><span class="brand-text"><strong>Hon. Babatunde Sunday Ogunlade</strong><span>Public Information</span></span></a><nav class="nav"><a href="/">Home</a><a href="/about">About</a><a href="/priorities">Priorities</a><a href="/press">Press Centre</a></nav></div></header><main class="cms-article"><a class="back" href="/press#news">← Back to Press Centre</a><p class="eyebrow">${category}</p><h1>${title}</h1><div class="meta">${escapeHtml(dateLabel)} · Official BABS Ogunlade update</div><div class="body">${paragraphs}</div></main><footer class="site-footer"><div class="wrap"><p>© ${new Date().getFullYear()} Babatunde Sunday Ogunlade. All rights reserved.</p></div></footer></body></html>`;
   return new Response(html,{status:200,headers:headers({"Content-Type":"text/html; charset=utf-8","Cache-Control":"public, max-age=60","Content-Security-Policy":PUBLIC_CSP,"X-Frame-Options":"DENY"})});
 }
 
@@ -1180,14 +1211,16 @@ async function serveFile(path, isAdmin, env) {
     if (!upstream.ok) return text("Website source temporarily unavailable.",502,{ "Cache-Control":"no-store" });
     const extra = {
       "Content-Type": candidate === "admin/manifest.json" ? "application/manifest+json" : mime(candidate),
-      "Cache-Control": isAdmin ? "no-store" : (candidate.endsWith(".html") ? "public, max-age=0, must-revalidate" : "public, max-age=300")
+      "Cache-Control": isAdmin ? "no-store" : (candidate.endsWith(".html") ? "public, max-age=0, must-revalidate" : (/\.[a-f0-9]{8,}\./i.test(candidate) ? "public, max-age=31536000, immutable" : (candidate.startsWith("assets/") ? "public, max-age=3600, must-revalidate" : "public, max-age=300")))
     };
     if (isAdmin) {
       extra["X-Robots-Tag"]="noindex, nofollow";
+      extra["X-Frame-Options"]="SAMEORIGIN";
       extra["Content-Security-Policy"]=ADMIN_CSP;
-      extra["Cross-Origin-Opener-Policy"]="same-origin";
+      extra["Cross-Origin-Opener-Policy"]="same-origin-allow-popups";
     } else {
       extra["X-Frame-Options"]="DENY";
+      extra["Cross-Origin-Opener-Policy"]="same-origin";
       extra["Content-Security-Policy"]=PUBLIC_CSP;
     }
     return new Response(upstream.body,{status:200,headers:headers(extra)});
@@ -1230,12 +1263,20 @@ export default {
     }
     if(url.pathname.startsWith("/api/")) return api(request,env);
     if(url.pathname==="/sitemap.xml"&&request.method==="GET")return publicSitemap(env);
-    const articlePath=url.pathname.match(/^\/news\/([a-z0-9-]+)\.html$/);
+    const legacyArticle=url.pathname.match(/^\/news\/([a-z0-9-]+)\.html$/);
+    if(legacyArticle && (request.method==="GET"||request.method==="HEAD")) return Response.redirect(new URL("/news/"+legacyArticle[1]+url.search,url.origin).toString(),301);
+    const articlePath=url.pathname.match(/^\/news\/([a-z0-9-]+)\/?$/);
     if(articlePath){const article=await publicArticlePage(env,articlePath[1]);if(article)return article;}
-    const pagePath=url.pathname.match(/^\/pages\/([a-z0-9-]+)\.html$/);
+    const legacyPage=url.pathname.match(/^\/pages\/([a-z0-9-]+)\.html$/);
+    if(legacyPage && (request.method==="GET"||request.method==="HEAD")) return Response.redirect(new URL("/pages/"+legacyPage[1]+url.search,url.origin).toString(),301);
+    const pagePath=url.pathname.match(/^\/pages\/([a-z0-9-]+)\/?$/);
     if(pagePath){const page=await publicPageBySlug(env,pagePath[1]);if(page)return page;}
     const path=resolvePath(url.pathname);
     if(path===null)return text("Bad path",400);
+    if(path && path.endsWith(".html") && !path.startsWith("admin/") && !path.startsWith("contribute/") && (request.method==="GET"||request.method==="HEAD")) {
+      const target=path==="index.html"?"/":"/"+path.slice(0,-5);
+      return Response.redirect(new URL(target+url.search,url.origin).toString(),301);
+    }
     return serveFile(path,url.pathname.startsWith("/admin") || url.pathname.startsWith("/contribute"),env);
   }
 };
