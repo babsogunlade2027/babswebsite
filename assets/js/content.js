@@ -1,7 +1,7 @@
 (function(){
 "use strict";
 var nav=document.querySelector(".nav");
-if(nav&&!nav.querySelector('a[href="manifesto.html"]')){var a=document.createElement("a");a.href="manifesto.html";a.textContent="Manifesto";var press=nav.querySelector('a[href="press.html"]');nav.insertBefore(a,press||null);}
+if(nav&&!nav.querySelector('a[href="/manifesto"]')){var a=document.createElement("a");a.href="/manifesto";a.textContent="Manifesto";var press=nav.querySelector('a[href="/press"]');nav.insertBefore(a,press||null);}
 var photos=[
 ["babatunde-ogunlade-portrait-white-attire-seated.jpg","Hon. Babatunde Ogunlade"],
 ["babatunde-ogunlade-addressing-supporters-microphone.jpg","Addressing supporters"],
