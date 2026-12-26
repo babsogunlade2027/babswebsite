@@ -150,6 +150,7 @@ if(hero&&!document.querySelector(".page-hero img")){
  };
  if(chosen&&responsive[chosen[0]]){
   var media=responsive[chosen[0]],picture=document.createElement("picture"),source=document.createElement("source"),img=document.createElement("img");
+  picture.style.display="block";
   source.type="image/webp";source.sizes="(max-width: 720px) 100vw, 1000px";
   source.srcset=media.widths.map(function(width){return "https://res.cloudinary.com/uqwotqyo/image/upload/c_scale,w_"+width+"/f_webp/q_auto/v"+media.v+"/"+media.id+".webp "+width+"w";}).join(", ");
   img.src="/"+chosen[0];img.alt=chosen[1];img.loading="lazy";img.decoding="async";img.width=media.w;img.height=media.h;
