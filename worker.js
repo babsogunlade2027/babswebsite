@@ -586,6 +586,7 @@ async function api(request, env) {
     if(!originOk(request))return json({ok:false,error:"Origin validation failed."},403);
     if(!await allowRateLimit(request,env,"crm-volunteer",3,60*60*1000))return json({ok:false,error:"Too many submissions. Please try again later."},429,{"Retry-After":"3600"});
     const body=await request.json().catch(()=>null);
+    if(body&&typeof body.website==="string"&&body.website.trim())return json({ok:true,message:"Your registration has been received."},201);
     const name=clean(body&&body.fullName,120),phone=clean(body&&body.phone,40),email=clean(body&&body.email,180),community=clean(body&&body.community,100),availability=clean(body&&body.availability,200),interests=clean(body&&body.interests,500);
     if(!name||!phone||!(body&&body.consentContact===true))return json({ok:false,error:"Name, phone number and consent to be contacted are required."},422);
     await env.DB.prepare("INSERT INTO crm_volunteers (id,full_name,email,phone,community,availability,interests,consent_contact) VALUES (?,?,?,?,?,?,?,1)").bind(crypto.randomUUID(),name,email||null,phone,community||null,availability||null,interests||null).run();
@@ -615,6 +616,7 @@ async function api(request, env) {
     if(!originOk(request))return json({ok:false,error:"Origin validation failed."},403);
     if(!await allowRateLimit(request,env,"crm-contact",5,60*60*1000))return json({ok:false,error:"Too many submissions. Please try again later."},429,{"Retry-After":"3600"});
     const body=await request.json().catch(()=>null);
+    if(body&&typeof body.website==="string"&&body.website.trim())return json({ok:true,message:"Your message has been received."},201);
     const name=clean(body&&body.fullName,120),email=clean(body&&body.email,180),phone=clean(body&&body.phone,40),community=clean(body&&body.community,100),message=clean(body&&body.message,2000),type=clean(body&&body.enquiryType,40);
     if(!name||!message||!(body&&body.consentContact===true))return json({ok:false,error:"Name, message and consent to be contacted are required."},422);
     await env.DB.prepare("INSERT INTO crm_contacts (id,full_name,email,phone,community,enquiry_type,message,consent_contact) VALUES (?,?,?,?,?,?,?,1)").bind(crypto.randomUUID(),name,email||null,phone||null,community||null,type||"general",message).run();
@@ -1123,6 +1125,18 @@ async function publicPageBySlug(env, slug) {
   const html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow"><title>${seoTitle} | BABS Ogunlade</title><meta name="description" content="${description}"><link rel="canonical" href="${canonical}"><meta property="og:type" content="website"><meta property="og:site_name" content="BABS Ogunlade"><meta property="og:title" content="${seoTitle}"><meta property="og:description" content="${description}"><meta property="og:url" content="${canonical}"><meta property="og:image" content="${image}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${seoTitle}"><meta name="twitter:description" content="${description}"><meta name="twitter:image" content="${image}"><link rel="stylesheet" href="/assets/styles.css"></head><body><header class="site-header"><div class="wrap"><a class="brand" href="/"><span class="brand-mark">BABS</span><span class="brand-text"><strong>Hon. Babatunde Sunday Ogunlade</strong><span>Public Information</span></span></a><nav class="nav"><a href="/">Home</a><a href="/about">About</a><a href="/priorities">Priorities</a><a href="/press">Press Centre</a></nav></div></header><main class="cms-article"><a class="back" href="/">← Home</a><h1>${title}</h1><div class="body">${paragraphs}</div></main></body></html>`;
   return new Response(html,{status:200,headers:headers({"Content-Type":"text/html; charset=utf-8","Cache-Control":"public, max-age=60","Content-Security-Policy":PUBLIC_CSP,"X-Frame-Options":"DENY"})});
 }
+function canonicalPublicUrl(value, fallback) {
+  try {
+    const target = new URL(value || fallback);
+    if (target.protocol !== "https:") return fallback;
+    target.protocol = "https:";
+    target.hostname = "babatundeogunlade.com";
+    target.pathname = target.pathname.replace(/\\.html$/i, "").replace(/\\/$/, "") || "/";
+    target.search = "";
+    target.hash = "";
+    return target.toString();
+  } catch { return fallback; }
+}
 function escapeHtml(value) {
   return String(value == null ? "" : value).replace(/[&<>"']/g, ch => ({
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
@@ -1139,7 +1153,7 @@ async function publicArticlePage(env, slug) {
   const title = escapeHtml(row.title);
   const seoTitle = escapeHtml(row.seo_title || row.title);
   const description = escapeHtml(row.meta_description || row.excerpt || row.title);
-  const canonical = escapeHtml(row.canonical_url || ("https://babatundeogunlade.com/news/"+encodeURIComponent(row.slug)));
+  const canonical = escapeHtml(canonicalPublicUrl(row.canonical_url,"https://babatundeogunlade.com/news/"+encodeURIComponent(row.slug)));
   const category = escapeHtml(row.category || "News and Updates");
   const dateLabel = row.published_at ? new Date(row.published_at).toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"}) : "";
   const image = "https://res.cloudinary.com/uqwotqyo/image/upload/v1795343310/babs-website/babs-og-share-logo-source.png";
@@ -1246,7 +1260,7 @@ export default {
     const path=resolvePath(url.pathname);
     if(path===null)return text("Bad path",400);
     if(path && path.endsWith(".html") && !path.startsWith("admin/") && !path.startsWith("contribute/") && (request.method==="GET"||request.method==="HEAD")) {
-      const target="/"+path.slice(0,-5);
+      const target=path==="index.html"?"/":"/"+path.slice(0,-5);
       return Response.redirect(new URL(target+url.search,url.origin).toString(),301);
     }
     return serveFile(path,url.pathname.startsWith("/admin") || url.pathname.startsWith("/contribute"),env);
