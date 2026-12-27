@@ -342,9 +342,11 @@ async function listArticles(request, env) {
   const url = new URL(request.url);
   const status = url.searchParams.get("status") || "";
   const q = clean(url.searchParams.get("q"), 100);
-  let sql = "SELECT a.id,a.title,a.slug,a.excerpt,a.status,a.published_at,a.scheduled_at,a.created_at,a.updated_at,c.name AS category_name,u.display_name AS author_name FROM articles a LEFT JOIN categories c ON c.id=a.category_id LEFT JOIN admin_users u ON u.id=a.author_id WHERE 1=1";
+  const category = clean(url.searchParams.get("category"), 120);
+  let sql = "SELECT a.id,a.title,a.slug,a.excerpt,a.status,a.published_at,a.scheduled_at,a.created_at,a.updated_at,c.name AS category_name,c.slug AS category_slug,u.display_name AS author_name FROM articles a LEFT JOIN categories c ON c.id=a.category_id LEFT JOIN admin_users u ON u.id=a.author_id WHERE 1=1";
   const params = [];
   if (STATES.includes(status)) { sql += " AND a.status=?"; params.push(status); }
+  if (category) { sql += " AND c.slug=?"; params.push(category); }
   if (q) { sql += " AND (a.title LIKE ? OR a.excerpt LIKE ?)"; params.push("%"+q+"%","%"+q+"%"); }
   sql += " ORDER BY COALESCE(a.published_at,a.updated_at,a.created_at) DESC LIMIT 200";
   const result = await env.DB.prepare(sql).bind(...params).all();
@@ -366,6 +368,11 @@ async function saveArticle(request, env, user, id = null) {
   let status = STATES.includes(body.status) ? body.status : "draft";
   if (user.role === "author") status = "draft";
   if (title.length < 3 || !validSlug(slug)) return json({ ok: false, error: "Enter a valid title and URL slug." }, 422);
+  if (id) {
+    const existingByKey = await env.DB.prepare("SELECT id FROM articles WHERE id=? OR slug=? LIMIT 1").bind(id,id).first();
+    if (!existingByKey) return json({ ok: false, error: "Article not found." }, 404);
+    id = existingByKey.id;
+  }
   const slugOwner=await env.DB.prepare("SELECT id FROM articles WHERE slug=?").bind(slug).first();
   if(slugOwner && slugOwner.id!==id)return json({ok:false,error:"That URL slug is already in use. Choose a different slug."},409);
   if (!bodyMarkdown) return json({ ok: false, error: "Article body is required." }, 422);
@@ -879,10 +886,43 @@ async function api(request, env) {
     if (user.role === "author") return json({ ok: false, error: "Forbidden." }, 403);
     return dashboardRoute(request, env, user);
   }
-  if (path === "/api/categories" && request.method === "GET") {
+  if (path === "/api/categories") {
     if (user.role === "author") return json({ ok: false, error: "Forbidden." }, 403);
-    const result = await env.DB.prepare("SELECT id,name,slug FROM categories ORDER BY name").all();
-    return json({ ok: true, items: result.results || [] });
+    if (request.method === "GET") {
+      await env.DB.prepare("INSERT OR IGNORE INTO categories (id,name,slug) VALUES ('cat-announcements','Announcements','announcements')").run();
+      const result = await env.DB.prepare("SELECT id,name,slug FROM categories ORDER BY name").all();
+      return json({ ok: true, items: result.results || [] });
+    }
+    if (!["POST","PATCH","PUT","DELETE"].includes(request.method)) return json({ok:false,error:"Method not allowed."},405,{Allow:"GET, POST, PATCH, PUT, DELETE"});
+    if (!["super_admin","administrator","editor"].includes(user.role)) return json({ok:false,error:"Forbidden."},403);
+    const fail=await requireMutation(request,env,user);if(fail)return fail;
+    if (request.method === "POST") {
+      const body=await request.json().catch(()=>null),name=clean(body&&body.name,80),slug=slugify(body&&body.slug||name);
+      if(name.length<2||!validSlug(slug))return json({ok:false,error:"Enter a category name and valid slug."},422);
+      const id=crypto.randomUUID();
+      try { await env.DB.prepare("INSERT INTO categories (id,name,slug) VALUES (?,?,?)").bind(id,name,slug).run(); }
+      catch { return json({ok:false,error:"A category with that slug may already exist."},409); }
+      await audit(env,user,"create","category",id,"Created category: "+name);
+      return json({ok:true,id},201);
+    }
+    const body=await request.json().catch(()=>null),id=clean(body&&body.id,120);
+    if(!id)return json({ok:false,error:"Category ID is required."},422);
+    const category=await env.DB.prepare("SELECT id,name,slug FROM categories WHERE id=?").bind(id).first();
+    if(!category)return json({ok:false,error:"Category not found."},404);
+    if(request.method==="DELETE"){
+      if(["cat-news","cat-press","cat-announcements"].includes(id))return json({ok:false,error:"This system category cannot be deleted."},409);
+      const usage=await env.DB.prepare("SELECT COUNT(*) AS n FROM articles WHERE category_id=?").bind(id).first();
+      if(Number(usage&&usage.n||0)>0)return json({ok:false,error:"Reassign articles before deleting this category."},409);
+      await env.DB.prepare("DELETE FROM categories WHERE id=?").bind(id).run();
+      await audit(env,user,"delete","category",id,"Deleted category: "+category.name);
+      return json({ok:true});
+    }
+    const name=clean(body&&body.name,80),slug=slugify(body&&body.slug||name);
+    if(name.length<2||!validSlug(slug))return json({ok:false,error:"Enter a category name and valid slug."},422);
+    try { await env.DB.prepare("UPDATE categories SET name=?,slug=? WHERE id=?").bind(name,slug,id).run(); }
+    catch { return json({ok:false,error:"A category with that slug may already exist."},409); }
+    await audit(env,user,"update","category",id,"Updated category: "+name);
+    return json({ok:true,id});
   }
   if (path === "/api/articles" && request.method === "GET") {
     if (!can(user,"read","articles")) return json({ok:false,error:"Forbidden."},403);
@@ -893,15 +933,14 @@ async function api(request, env) {
     const fail=await requireMutation(request,env,user); if(fail)return fail;
     return saveArticle(request,env,user);
   }
-  const articleMatch=path.match(/^\/api\/articles\/([0-9a-f-]+)$/i);
+  const articleMatch=path.match(/^\/api\/articles\/([a-z0-9-]{1,180})$/i);
   if(articleMatch && request.method==="GET"){
     if(user.role==="author")return json({ok:false,error:"Use the contributor portal."},403);
-    const row=await env.DB.prepare("SELECT * FROM articles WHERE id=?").bind(articleMatch[1]).first();
+    const row=await env.DB.prepare("SELECT * FROM articles WHERE id=? OR slug=? LIMIT 1").bind(articleMatch[1],articleMatch[1]).first();
     if(!row)return json({ok:false,error:"Not found."},404);
-    if(user.role==="author"&&row.author_id!==user.id)return json({ok:false,error:"Forbidden."},403);
     return json({ok:true,item:row});
   }
-  if(articleMatch && request.method==="PUT"){
+  if(articleMatch && ["PUT","PATCH"].includes(request.method)){
     if(!["super_admin","administrator","editor"].includes(user.role))return json({ok:false,error:"Forbidden."},403);
     const fail=await requireMutation(request,env,user);if(fail)return fail;
     return saveArticle(request,env,user,articleMatch[1]);
@@ -1060,12 +1099,17 @@ async function api(request, env) {
     const result=await env.DB.prepare("SELECT a.id,a.title,a.slug,a.status,a.published_at,p.media_contact,p.attachment_media_id FROM articles a LEFT JOIN press_releases p ON p.article_id=a.id WHERE p.article_id IS NOT NULL OR a.category_id IN (SELECT id FROM categories WHERE slug='press-releases') ORDER BY a.updated_at DESC LIMIT 200").all();
     return json({ok:true,items:result.results||[]});
   }
-  const pressMatch=path.match(/^\/api\/press\/([0-9a-f-]+)$/i);
-  if(pressMatch&&request.method==="PUT"){
+  const pressMatch=path.match(/^\/api\/press\/([a-z0-9-]{1,180})$/i);
+  if(pressMatch&&request.method==="GET"){
+    if(!can(user,"read","press"))return json({ok:false,error:"Forbidden."},403);
+    const row=await env.DB.prepare("SELECT a.id,a.title,a.slug,a.status,a.published_at,p.media_contact,p.attachment_media_id FROM articles a LEFT JOIN press_releases p ON p.article_id=a.id WHERE (a.id=? OR a.slug=?) AND (p.article_id IS NOT NULL OR a.category_id IN (SELECT id FROM categories WHERE slug='press-releases')) LIMIT 1").bind(pressMatch[1],pressMatch[1]).first();
+    return row?json({ok:true,item:row}):json({ok:false,error:"Press release not found."},404);
+  }
+  if(pressMatch&&["PUT","PATCH"].includes(request.method)){
     if(!can(user,"update","press"))return json({ok:false,error:"Forbidden."},403);
     const fail=await requireMutation(request,env,user);if(fail)return fail;
     const body=await request.json().catch(()=>null),mediaContact=clean(body&&body.mediaContact,300),attachmentId=clean(body&&body.attachmentMediaId,80)||null;
-    const article=await env.DB.prepare("SELECT id FROM articles WHERE id=?").bind(pressMatch[1]).first();
+    const article=await env.DB.prepare("SELECT id FROM articles WHERE id=? OR slug=? LIMIT 1").bind(pressMatch[1],pressMatch[1]).first();
     if(!article)return json({ok:false,error:"Article not found."},404);
     if(attachmentId){const media=await env.DB.prepare("SELECT id FROM media WHERE id=?").bind(attachmentId).first();if(!media)return json({ok:false,error:"Attachment not found in the media library."},422);}
     await env.DB.prepare("INSERT INTO press_releases (id,article_id,media_contact,attachment_media_id) VALUES (?,?,?,?) ON CONFLICT(article_id) DO UPDATE SET media_contact=excluded.media_contact,attachment_media_id=excluded.attachment_media_id")
