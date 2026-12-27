@@ -100,9 +100,9 @@ function statusPill(status){return '<span class="status '+escapeHtml(status)+'">
 async function loadArticles(){
  $("article-rows").innerHTML='<tr><td colspan="5" class="empty-cell">Loading articles…</td></tr>';
  try{
-  var params=new URLSearchParams();if($("article-status").value)params.set("status",$("article-status").value);if($("article-search").value.trim())params.set("q",$("article-search").value.trim());
+  var params=new URLSearchParams();if($("article-status").value)params.set("status",$("article-status").value);if($("article-category").value)params.set("category",$("article-category").value);if($("article-search").value.trim())params.set("q",$("article-search").value.trim());
   var d=await api("/api/articles?"+params.toString());state.articles=d.items||[];
-  $("article-rows").innerHTML=state.articles.length?state.articles.map(function(a){return '<tr><td><span class="row-title">'+escapeHtml(a.title)+'</span><span class="row-sub">/'+escapeHtml(a.slug)+'</span></td><td>'+escapeHtml(a.category_name||"Uncategorised")+'</td><td>'+statusPill(a.status)+'</td><td>'+date(a.updated_at)+'</td><td><button class="table-action" data-edit-article="'+escapeHtml(a.id)+'">Edit</button></td></tr>';}).join(""):'<tr><td colspan="5" class="empty-cell">No articles found. Create your first article when ready.</td></tr>';
+  $("article-rows").innerHTML=state.articles.length?state.articles.map(function(a){return '<tr><td><span class="row-title">'+escapeHtml(a.title)+'</span><span class="row-sub">/'+escapeHtml(a.slug)+'</span></td><td>'+escapeHtml(a.category_name||"Uncategorised")+'</td><td>'+statusPill(a.status)+'</td><td>'+date(a.updated_at)+'</td><td><button class="table-action" data-edit-article="'+escapeHtml(a.slug)+'">Edit</button></td></tr>';}).join(""):'<tr><td colspan="5" class="empty-cell">No articles found. Create your first article when ready.</td></tr>';
  }catch(e){$("article-rows").innerHTML='<tr><td colspan="5" class="empty-cell">'+escapeHtml(e.message)+'</td></tr>';}
 }
 async function loadPages(){
@@ -126,7 +126,11 @@ async function loadTeam(){
  try{var d=await api("/api/users"),items=d.items||[];$("team-rows").innerHTML=items.length?items.map(function(u){return '<tr><td><span class="row-title">'+escapeHtml(u.display_name)+'</span></td><td>'+escapeHtml(u.email)+'</td><td>'+escapeHtml(roleNames[u.role]||u.role)+'</td><td>'+statusPill(u.status)+'</td><td>'+date(u.last_login_at)+'</td><td><select data-user-role="'+escapeHtml(u.id)+'"><option value="administrator" '+(u.role==="administrator"?"selected":"")+'>Administrator</option><option value="editor" '+(u.role==="editor"?"selected":"")+'>Editor</option><option value="author" '+(u.role==="author"?"selected":"")+'>Author</option><option value="media_manager" '+(u.role==="media_manager"?"selected":"")+'>Media manager</option><option value="viewer" '+(u.role==="viewer"?"selected":"")+'>Viewer</option><option value="super_admin" '+(u.role==="super_admin"?"selected":"")+'>Super administrator</option></select><select data-user-status="'+escapeHtml(u.id)+'"><option value="active" '+(u.status==="active"?"selected":"")+'>Active</option><option value="suspended" '+(u.status==="suspended"?"selected":"")+'>Suspended</option><option value="disabled" '+(u.status==="disabled"?"selected":"")+'>Disabled</option></select><button class="table-action" data-save-user="'+escapeHtml(u.id)+'">Save</button></td></tr>';}).join(""):'<tr><td colspan="6" class="empty-cell">No administrator accounts found.</td></tr>';}catch(e){$("team-rows").innerHTML='<tr><td colspan="6" class="empty-cell">'+escapeHtml(e.message)+'</td></tr>';}
 }
 async function loadCategories(){
- try{var d=await api("/api/categories");state.categories=d.items||[];$("category-select").innerHTML='<option value="">Select category</option>'+state.categories.map(function(c){return '<option value="'+escapeHtml(c.id)+'">'+escapeHtml(c.name)+'</option>';}).join("");}catch(e){$("category-select").innerHTML='<option value="">Categories unavailable</option>';}
+ try{var d=await api("/api/categories");state.categories=d.items||[];
+  $("category-select").innerHTML='<option value="">Select category</option>'+state.categories.map(function(c){return '<option value="'+escapeHtml(c.id)+'">'+escapeHtml(c.name)+'</option>';}).join("");
+  $("article-category").innerHTML='<option value="">All categories</option>'+state.categories.map(function(c){return '<option value="'+escapeHtml(c.slug)+'">'+escapeHtml(c.name)+'</option>';}).join("");
+  if($("category-rows"))$("category-rows").innerHTML=state.categories.map(function(c){return '<tr><td>'+escapeHtml(c.name)+'</td><td>'+escapeHtml(c.slug)+'</td><td><button class="table-action" data-category-edit="'+escapeHtml(c.id)+'">Edit</button> <button class="table-action" data-category-delete="'+escapeHtml(c.id)+'">Delete</button></td></tr>';}).join("")||'<tr><td colspan="3" class="empty-cell">No categories yet.</td></tr>';
+ }catch(e){$("category-select").innerHTML='<option value="">Categories unavailable</option>';if($("category-rows"))$("category-rows").innerHTML='<tr><td colspan="3" class="empty-cell">'+escapeHtml(e.message)+'</td></tr>';}
 }
 function updateEditorActionLabel(){
  var type=state.editorType==="article"?"article":"page",status=$("content-status").value;
@@ -135,7 +139,7 @@ function updateEditorActionLabel(){
  $("schedule-field").hidden=status!=="scheduled";
 }
 function openEditor(type,item){
- state.editorType=type;state.editingId=item?item.id:null;
+ state.editorType=type;state.editingId=item?(item.slug||item.id):null;
  var form=$("content-form");form.reset();form.elements.slug.dataset.touched="";$("form-error").textContent="";
  $("editor-title").textContent=(item?"Edit ":"Create ")+(type==="article"?"article":"page");
  $("editor-kind").textContent=type==="article"?"EDITORIAL CONTENT":"WEBSITE PAGE";
@@ -203,7 +207,7 @@ async function loadPolicies(){
 }
 async function loadPress(){
  $("press-rows").innerHTML='<tr><td colspan="5" class="empty-cell">Loading press releases…</td></tr>';
- try{var d=await api("/api/press"),items=d.items||[];$("press-rows")._items=items;$("press-rows").innerHTML=items.length?items.map(function(x){return '<tr><td><span class="row-title">'+escapeHtml(x.title)+'</span><span class="row-sub">/news/'+escapeHtml(x.slug)+'.html</span></td><td>'+statusPill(x.status)+'</td><td>'+date(x.published_at)+'</td><td>'+escapeHtml(x.media_contact||"Not set")+'</td><td><button class="table-action" data-press-id="'+escapeHtml(x.id)+'">Edit contact</button></td></tr>';}).join(""):'<tr><td colspan="5" class="empty-cell">No press-release articles found. Assign an article to the Press Releases category first.</td></tr>';}catch(e){$("press-rows").innerHTML='<tr><td colspan="5" class="empty-cell">'+escapeHtml(e.message)+'</td></tr>';}
+ try{var d=await api("/api/press"),items=d.items||[];$("press-rows")._items=items;$("press-rows").innerHTML=items.length?items.map(function(x){return '<tr><td><span class="row-title">'+escapeHtml(x.title)+'</span><span class="row-sub">/news/'+escapeHtml(x.slug)+'.html</span></td><td>'+statusPill(x.status)+'</td><td>'+date(x.published_at)+'</td><td>'+escapeHtml(x.media_contact||"Not set")+'</td><td><button class="table-action" data-press-id="'+escapeHtml(x.slug)+'">Edit contact</button></td></tr>';}).join(""):'<tr><td colspan="5" class="empty-cell">No press-release articles found. Assign an article to the Press Releases category first.</td></tr>';}catch(e){$("press-rows").innerHTML='<tr><td colspan="5" class="empty-cell">'+escapeHtml(e.message)+'</td></tr>';}
 }
 
 async function loadMedia(){
@@ -336,6 +340,10 @@ function bind(){
  $("new-page").addEventListener("click",function(){openEditor("page");});
  $("article-search").addEventListener("input",function(){clearTimeout(window.__articleSearchTimer);window.__articleSearchTimer=setTimeout(loadArticles,250);});
  $("article-status").addEventListener("change",loadArticles);
+ $("article-category").addEventListener("change",loadArticles);
+ $("categories-nav").addEventListener("click",function(){setView("categories");loadCategories();});
+ $("new-category").addEventListener("click",async function(){var name=window.prompt("New category name:");if(!name)return;try{await api("/api/categories",{method:"POST",body:JSON.stringify({name:name})});toast("Category created.");await loadCategories();}catch(e){toast(e.message);}});
+ $("category-rows").addEventListener("click",async function(e){var edit=e.target.closest("[data-category-edit]"),del=e.target.closest("[data-category-delete]");if(edit){var item=state.categories.find(function(x){return x.id===edit.dataset.categoryEdit;});if(!item)return;var name=window.prompt("Category name:",item.name);if(name===null)return;var slug=window.prompt("Category slug:",item.slug);if(slug===null)return;try{await api("/api/categories",{method:"PATCH",body:JSON.stringify({id:item.id,name:name,slug:slug})});toast("Category updated.");await loadCategories();}catch(err){toast(err.message);}}if(del){if(!window.confirm("Delete this category? It must have no assigned articles."))return;try{await api("/api/categories",{method:"DELETE",body:JSON.stringify({id:del.dataset.categoryDelete})});toast("Category deleted.");await loadCategories();}catch(err){toast(err.message);}}});
  $("article-rows").addEventListener("click",function(e){var b=e.target.closest("[data-edit-article]");if(b)editItem("article",b.dataset.editArticle);});
  $("page-rows").addEventListener("click",function(e){var b=e.target.closest("[data-edit-page]");if(b)editItem("page",b.dataset.editPage);});
  $("enquiry-status").addEventListener("change",loadEnquiries);
@@ -358,7 +366,7 @@ function bind(){
  $("policy-form").elements.status.addEventListener("change",function(){$("policy-schedule-field").hidden=this.value!=="scheduled";});
  $("policy-rows").addEventListener("click",function(e){var b=e.target.closest("[data-policy-id]");if(!b)return;var x=(this._items||[]).find(function(v){return v.id===b.dataset.policyId;});if(!x)return;var f=$("policy-form");f.elements.id.value=x.id;f.elements.title.value=x.title;f.elements.slug.value=x.slug;f.elements.slug.dataset.touched="1";f.elements.summary.value=x.summary||"";f.elements.bodyHtml.value=x.body_html||"";f.elements.status.value=x.status;f.elements.sortOrder.value=x.sort_order||0;$("policy-schedule-field").hidden=x.status!=="scheduled";});
  $("navigation-form").addEventListener("submit",saveNavigation);
- $("press-rows").addEventListener("click",async function(e){var b=e.target.closest("[data-press-id]");if(!b)return;var item=(this._items||[]).find(function(x){return x.id===b.dataset.pressId;});if(!item)return;var contact=window.prompt("Media contact details:",item.media_contact||"");if(contact===null)return;try{await api("/api/press/"+encodeURIComponent(item.id),{method:"PUT",body:JSON.stringify({mediaContact:contact})});toast("Press release details saved.");await loadPress();}catch(err){toast(err.message);}});
+ $("press-rows").addEventListener("click",async function(e){var b=e.target.closest("[data-press-id]");if(!b)return;try{var d=await api("/api/press/"+encodeURIComponent(b.dataset.pressId)),item=d.item;var contact=window.prompt("Media contact details:",item.media_contact||"");if(contact===null)return;await api("/api/press/"+encodeURIComponent(item.slug),{method:"PATCH",body:JSON.stringify({mediaContact:contact,attachmentMediaId:item.attachment_media_id||""})});toast("Press release details saved.");await loadPress();}catch(err){toast(err.message);}});
  $("team-rows").addEventListener("click",async function(e){var b=e.target.closest("[data-save-user]");if(!b)return;var id=b.dataset.saveUser,role=this.querySelector("[data-user-role=\""+id+"\"]").value,status=this.querySelector("[data-user-status=\""+id+"\"]").value;b.disabled=true;try{await api("/api/users/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify({role:role,status:status})});toast("Administrator access updated.");await loadTeam();}catch(err){toast(err.message);}finally{b.disabled=false;}});
  $("content-status").addEventListener("change",updateEditorActionLabel);
  $("close-editor").addEventListener("click",closeEditor);$("cancel-editor").addEventListener("click",closeEditor);
@@ -378,7 +386,7 @@ async function boot(){
  if(login)showLogin(messages[login]||"Sign in to continue.");
  try{
   var d=await api("/api/session");state.user=d.user;state.csrf=d.csrfToken;showApp();
-  var params=new URLSearchParams(location.search),requestedView=params.get("view"),allowedViews=["dashboard","articles","pages","team","enquiries","profile","policies","navigation","press","media","drive"];
+  var params=new URLSearchParams(location.search),requestedView=params.get("view"),allowedViews=["dashboard","articles","pages","team","enquiries","profile","policies","navigation","press","media","drive","categories"];
   setView(allowedViews.includes(requestedView)?requestedView:"dashboard");
   if(requestedView==="articles"&&params.get("new")==="article"&&!$("new-article").hidden)loadCategories().then(function(){openEditor("article");});
  }catch(e){showLogin(messages[login]||"");}
