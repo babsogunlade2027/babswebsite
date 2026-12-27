@@ -139,7 +139,7 @@ function updateEditorActionLabel(){
  $("schedule-field").hidden=status!=="scheduled";
 }
 function openEditor(type,item){
- state.editorType=type;state.editingId=item?(item.slug||item.id):null;
+ state.editorType=type;state.editingId=item?(type==="article"?(item.slug||item.id):item.id):null;
  var form=$("content-form");form.reset();form.elements.slug.dataset.touched="";$("form-error").textContent="";
  $("editor-title").textContent=(item?"Edit ":"Create ")+(type==="article"?"article":"page");
  $("editor-kind").textContent=type==="article"?"EDITORIAL CONTENT":"WEBSITE PAGE";
