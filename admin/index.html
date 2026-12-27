@@ -35,6 +35,7 @@
       <nav class="side-nav" aria-label="Administration">
         <button class="nav-item active" data-view="dashboard"><span class="nav-icon">▦</span>Overview</button>
         <button class="nav-item" data-view="articles"><span class="nav-icon">▤</span>News &amp; articles</button>
+        <button class="nav-item" data-view="categories" id="categories-nav"><span class="nav-icon">▦</span>Categories</button>
         <button class="nav-item" data-view="pages"><span class="nav-icon">▧</span>Website pages</button>
         <button class="nav-item" data-view="team" id="team-nav" hidden><span class="nav-icon">♙</span>Administrators</button>
       </nav>
@@ -92,10 +93,15 @@
 
 <section class="view" id="view-articles" hidden>
           <div class="page-heading"><div><p class="eyebrow">EDITORIAL</p><h1>News &amp; articles</h1><p class="muted">Create, review and publish official updates.</p></div><button class="button primary" id="new-article">＋ Create article</button></div>
-          <div class="toolbar"><input id="article-search" type="search" placeholder="Search headlines or summaries"><select id="article-status"><option value="">All statuses</option><option value="published">Published</option><option value="draft">Draft</option><option value="in_review">In review</option><option value="scheduled">Scheduled</option><option value="archived">Archived</option></select></div>
+          <div class="toolbar"><input id="article-search" type="search" placeholder="Search headlines or summaries"><select id="article-category"><option value="">All categories</option></select><select id="article-status"><option value="">All statuses</option><option value="published">Published</option><option value="draft">Draft</option><option value="in_review">In review</option><option value="scheduled">Scheduled</option><option value="archived">Archived</option></select></div>
           <div class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>Article</th><th>Category</th><th>Status</th><th>Last updated</th><th></th></tr></thead><tbody id="article-rows"><tr><td colspan="5" class="empty-cell">Loading articles…</td></tr></tbody></table></div></div>
         </section>
 
+        <section class="view" id="view-categories" hidden>
+          <div class="page-heading"><div><p class="eyebrow">CONTENT TAXONOMY</p><h1>Categories</h1><p class="muted">Manage categories for news, announcements and press releases.</p></div><button class="button primary" id="new-category">＋ New category</button></div>
+          <div class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>Category</th><th>Slug</th><th>Actions</th></tr></thead><tbody id="category-rows"><tr><td colspan="3" class="empty-cell">Loading categories…</td></tr></tbody></table></div></div>
+          <p class="notice">Announcements are stored as articles assigned to the Announcements category. Use the category filter on News &amp; articles to view them.</p>
+        </section>
         <section class="view" id="view-pages" hidden>
           <div class="page-heading"><div><p class="eyebrow">PUBLIC WEBSITE</p><h1>Website pages</h1><p class="muted">Manage page content and publication status.</p></div><button class="button primary" id="new-page">＋ Create page</button></div>
           <div class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>Page</th><th>URL slug</th><th>Status</th><th>Navigation</th><th></th></tr></thead><tbody id="page-rows"><tr><td colspan="5" class="empty-cell">Loading pages…</td></tr></tbody></table></div></div>
